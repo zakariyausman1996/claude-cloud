@@ -10,5 +10,6 @@ s=s[:a]+"function sourceBar(si,lt){if(si===LAST)return;text('SOURCE',40,1268,17,
 s=s.replace("watermark(si<LAST||lt<fw(LAST,'Follow',0,99)+.2?1:0)","watermark(si<LAST?1:0)")
 a="x=X;const dx=(1-fin)*140-(1-fout)*140;"
 assert a in s; s=s.replace(a,"x=X;const dx=NOSLIDE[si]?0:(1-fin)*140-(1-fout)*140;")
+a="cur.w.length>=3||w.si!==p.si";assert a in s;s=s.replace(a,a+"||p.e")   # new caption chunk after each sentence
 open(p,'w').write(s)
 P

@@ -9,10 +9,12 @@ p = KPipeline(lang_code="a")
 os.makedirs("build", exist_ok=True)
 t, tl, mix = 0.2, [], []
 for i, s in enumerate(SCENES):
+    s, sp = s if isinstance(s, tuple) else (s, SPEED)
     aud, words, off = [], [], 0.0
-    for r in p(s, voice=VOICE, speed=SPEED):
+    for r in p(s, voice=VOICE, speed=sp):
         a = r.audio.numpy() if hasattr(r.audio, "numpy") else np.asarray(r.audio)
         for tk in (r.tokens or []):
+            if words and tk.text.strip() in (".", "?", "!") and tk.text != "...": words[-1]["e"] = 1  # sentence end -> caption break
             if tk.start_ts is None or not tk.text.strip() or not any(ch.isalnum() for ch in tk.text): continue
             words.append({"t": round(t + off + tk.start_ts, 3), "d": round(max(.05, (tk.end_ts or tk.start_ts + .2) - tk.start_ts), 3), "w": tk.text})
         aud.append(a); off += len(a) / SR
