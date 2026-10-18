@@ -21,3 +21,5 @@ decay/build/
 decay/*.log
 shoploop/build/
 shoploop/*.log
+citefactors/build/
+citefactors/*.log
