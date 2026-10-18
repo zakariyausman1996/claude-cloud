@@ -244,7 +244,7 @@ t=>{factor(14,t);const th=fw(14,'hidden',0,3),tv=fw(14,'visible',0,1);const a=eo
     else{for(let j=0;j<7;j++)skel(px+30,910+j*38,360-(j%3)*50,14,1,'#bbf7d0')}});x.restore();
   botChip('AI crawler',305,1400,BLUE,eo(pr(t,th-.3,.4)));if(t>th)crossBadge(430,1370,pr(t,th,.35),18);botChip('AI crawler',775,1400,BLUE,eo(pr(t,th-.3,.4)));if(t>th)checkMark(905,1372,16,pr(t,th+.2,.35))},
 // 15 FRESHNESS
-t=>{factor(15,t);const ts=fw(15,'sports',0,3),tb=fw(15,'British',0,5);
+t=>{factor(15,t);const ts=fw(15,'recent',0,3),tb=fw(15,'British',0,5);
   [['A recent sports match','Needs fresh data','Updated today',ts,GREEN],['A British history question','Freshness matters less','Published 2019',tb,K.sub]].forEach(([q,need,tag,tt,col],j)=>{const a=eo(pr(t,tt-.3,.45)),py=770+j*350;if(a<=0)return;
     x.save();x.globalAlpha*=a;x.translate((1-a)*-40,0);rr(90,py,900,300,24,'#fff',col,3,true);text(q,130,py+60,34,K.ink,{w:800});text(need,130,py+120,28,col,{w:800});
     page(780,py+208,280,150,1,{lines:3});chip(tag,780,py+82,1,col,j?'#f8fafc':'#f0fdf4',22);x.restore()})},
@@ -262,7 +262,7 @@ t=>{factor(17,t);const ti=fw(17,'inconsistent',0,3);const a=eo(pr(t,.6,.4));if(a
 t=>{factor(18,t);const tf=fw(18,'French',0,4),tc=fw(18,'citations',0,6);const a=eo(pr(t,tf-1.1,.45));if(a>0){x.save();x.globalAlpha*=a;rr(90,760,900,170,26,'#fff',BLUE,3,true);
     rr(120,790,90,44,22,BLUE);text('FR',165,812,24,'#fff',{al:'center',w:800});text('Asked in France',230,813,24,K.sub,{w:700});text('Quelles sont les meilleures chaussures de course ?',120,880,28,K.ink,{w:700,max:3000});x.restore()}
   ['site-a.fr','site-b.fr','site-c.fr'].forEach((d,j)=>{const b=eo(pr(t,tc-.2+j*.15,.4));if(b<=0)return;x.save();x.globalAlpha*=b;rr(140+j*280,1010,240,200,22,'#fff',GREEN,3,true);rr(200+j*280,1050,120,40,20,GREEN);text('FR',260+j*280,1071,22,'#fff',{al:'center',w:800});text(d,260+j*280,1150,26,K.ink,{al:'center',w:800});x.restore()});
-  chip('Same language, more likely cited',540,1310,pr(t,tc+.6,.4),GREEN,'#f0fdf4',26)},
+  chip('Same language, more likely cited',540,1310,pr(t,tc-.5,.4),GREEN,'#f0fdf4',26)},
 // 19 ENTITY CONSISTENCY
 t=>{factor(19,t);compare('Zyppy makes SEO software. My software helps marketers rank.','Zyppy makes SEO software which helps marketers rank.',t,fw(19,'not',0,3)-.1,fw(19,'Zyppy',0,2)-.1,1,['INCONSISTENT','CONSISTENT'])},
 // 20 STRUCTURED DATA
