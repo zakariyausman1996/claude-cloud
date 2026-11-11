@@ -1,0 +1,1 @@
+A drone has no wings. So how does it fly? Four propellers push air down, and the air pushes back up. Two spin clockwise, two counter-clockwise, so the body stays still. To move, it speeds up the motors on one side, and tilts. A tiny chip rebalances it hundreds of times a second.

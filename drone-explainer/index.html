@@ -1,0 +1,396 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>How drones fly</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #090b10; font-family: Inter, sans-serif; }
+  #svg { position: absolute; inset: 0; }
+  #cap {
+    position: absolute; left: 80px; right: 80px; top: 200px; height: 280px;
+    display: flex; flex-wrap: wrap; justify-content: center; align-content: center;
+    font-family: 'Inter Display', Inter, sans-serif; font-weight: 700; font-size: 84px;
+    line-height: 1.12; letter-spacing: -1.5px; color: #fff;
+  }
+  .w { position: relative; display: inline-block; padding: 2px 13px; white-space: nowrap; }
+  .w .bg { position: absolute; inset: 4px 0; border-radius: 16px; transform-origin: left center; }
+  .w .tx { position: relative; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="svg" viewBox="0 0 1080 1920" width="1080" height="1920" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="cap"></div>
+</div>
+<script src="timeline.js"></script>
+<script>
+/* ---------- helpers ---------- */
+const W = window.WORDS, DUR = 20;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const pr = (t, a, d) => clamp((t - a) / d);
+const eo = p => 1 - Math.pow(1 - p, 3);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const spring = (t, a, k = 8, w = 13) => { const x = t - a; return x <= 0 ? 0 : 1 - Math.exp(-k * x) * Math.cos(w * x); };
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const f = n => (Math.round(n * 10) / 10).toString();
+const key = s => s.replace(/[^a-z-]/gi, '').toLowerCase();
+const wt = (word, n = 0) => { let c = 0; for (const x of W) if (key(x.w) === word && c++ === n) return x.s; throw new Error('no word ' + word); };
+
+const C = { amber: '#ffc53d', blue: '#4da3ff', orange: '#ff8a3d', green: '#3ddc97', red: '#ff5d5d', ink: '#090b10' };
+
+/* ---------- scene clock ---------- */
+const T = { s1: 0, s2: wt('four') - 0.2, s3: wt('two') - 0.25, s4: wt('to') - 0.2, s5: wt('a', 1) - 0.2 };
+const TILT = wt('tilts') - 0.3;
+const SCENES = [['HOVER', T.s1], ['LIFT', T.s2], ['SPIN', T.s3], ['STEER', T.s4], ['BRAIN', T.s5]];
+
+/* ---------- captions ---------- */
+const CHUNKS = [
+  { t: 'A drone has no *wings.' },
+  { t: 'So how does it *fly?' },
+  { t: 'Four *propellers' },
+  { t: 'push air *down,' },
+  { t: 'and the air pushes back *up.', c: C.green },
+  { t: 'Two spin *clockwise,', c: C.blue },
+  { t: 'two *counter-clockwise,', c: C.orange },
+  { t: 'so the body stays *still.' },
+  { t: 'To *move,' },
+  { t: 'it speeds up the *motors' },
+  { t: 'on one side, and *tilts.' },
+  { t: 'A tiny *chip', c: C.green },
+  { t: 'rebalances it', c: C.green },
+  { t: '*hundreds of times a second.', c: C.green },
+];
+(() => { let i = 0; for (const ch of CHUNKS) { ch.words = ch.t.split(' ').map(s => { const kw = s[0] === '*'; const o = { txt: kw ? s.slice(1) : s, kw, ...W[i++] }; return o; }); ch.s = ch.words[0].s - 0.06; } if (i !== W.length) throw new Error('caption/word mismatch ' + i + ' vs ' + W.length); CHUNKS.forEach((c, k) => c.e = k + 1 < CHUNKS.length ? CHUNKS[k + 1].s : DUR + 1); })();
+
+function captions(t) {
+  const ch = CHUNKS.find(c => t >= c.s && t < c.e);
+  if (!ch) return '';
+  const out = pr(t, ch.e - 0.1, 0.1);
+  let lastSpoken = -1; ch.words.forEach((w, i) => { if (t >= w.s - 0.04) lastSpoken = i; });
+  return ch.words.map((w, i) => {
+    const p = eo(pr(t, w.s - 0.04, 0.2));
+    const cur = i === lastSpoken;
+    const col = ch.c || C.amber;
+    let style = `opacity:${f(p * (1 - out) * 100) / 100};filter:blur(${f((1 - p) * 14)}px);transform:translateY(${f((1 - p) * 18)}px);`;
+    let bg = '';
+    if (w.kw) {
+      const m = eo(pr(t, w.s + 0.02, 0.22));
+      bg = `<span class="bg" style="background:${col};transform:scaleX(${f(m * 100) / 100})"></span>`;
+      style += `color:${m > 0.45 ? C.ink : '#fff'};`;
+    } else {
+      style += `color:rgba(255,255,255,${cur ? 1 : 0.55});`;
+    }
+    return `<span class="w" style="${style}">${bg}<span class="tx">${w.txt}</span></span>`;
+  }).join('');
+}
+
+/* ---------- drawing primitives ---------- */
+const DEFS = `<defs>
+  <radialGradient id="bg" cx="50%" cy="52%" r="62%"><stop offset="0" stop-color="#1a2334"/><stop offset=".55" stop-color="#0d1119"/><stop offset="1" stop-color="#07080c"/></radialGradient>
+  <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6274"/><stop offset=".45" stop-color="#363b48"/><stop offset="1" stop-color="#1a1d25"/></linearGradient>
+  <linearGradient id="gArm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#474d5b"/><stop offset="1" stop-color="#23262f"/></linearGradient>
+  <radialGradient id="gLens" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#8cc8ff"/><stop offset=".35" stop-color="#1d5aa8"/><stop offset=".8" stop-color="#081a35"/><stop offset="1" stop-color="#04070d"/></radialGradient>
+  <linearGradient id="gCard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a23"/><stop offset="1" stop-color="#0e1118"/></linearGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9"/></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+</defs>`;
+
+function rotorSide(cx, cy, rx, ry, ph, hl = 0, col = '#ffffff') {
+  let s = '';
+  if (hl > 0) s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${col}" stroke-width="10" opacity="${f(hl * 0.6)}" filter="url(#glow)"/>`;
+  s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${hl > 0 ? col : '#fff'}" fill-opacity="${f(0.07 + 0.09 * hl)}" stroke="${hl > 0 ? col : '#fff'}" stroke-opacity="${f(0.26 + 0.7 * hl)}" stroke-width="${f(2 + 2.5 * hl)}"/>`;
+  for (let k = 0; k < 3; k++) {
+    const a = ph - k * 0.4, x = rx * 0.93 * Math.cos(a), y = ry * 0.93 * Math.sin(a);
+    s += `<line x1="${f(cx - x)}" y1="${f(cy - y)}" x2="${f(cx + x)}" y2="${f(cy + y)}" stroke="#eef1f7" stroke-opacity="${[0.8, 0.3, 0.12][k]}" stroke-width="7" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+
+// Front three-quarter view. Rotor order: rearL, rearR, frontL, frontR
+const FR_ROT = [{ x: -212, y: -86, rx: 116, ry: 23 }, { x: 212, y: -86, rx: 116, ry: 23 }, { x: -332, y: -48, rx: 164, ry: 34 }, { x: 332, y: -48, rx: 164, ry: 34 }];
+function droneFront(p) {
+  const { x, y, s = 1, sy = 1, rot = 0, op = 1, ph = [0, 0, 0, 0], hl = [0, 0, 0, 0], col = ['#fff', '#fff', '#fff', '#fff'], extra = '' } = p;
+  if (op <= 0) return '';
+  const R = FR_ROT;
+  let g = `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${f(s * 100) / 100} ${f(s * sy * 100) / 100})" opacity="${f(op * 100) / 100}">`;
+  // rear arms + motors + rotors
+  g += `<path d="M-70,-8 L-212,-56 M70,-8 L212,-56" stroke="#262a33" stroke-width="20" stroke-linecap="round" fill="none"/>`;
+  g += `<rect x="-228" y="-80" width="32" height="34" rx="8" fill="#343945"/><rect x="196" y="-80" width="32" height="34" rx="8" fill="#343945"/>`;
+  g += rotorSide(R[0].x, R[0].y, R[0].rx, R[0].ry, ph[0], hl[0], col[0]) + rotorSide(R[1].x, R[1].y, R[1].rx, R[1].ry, ph[1], hl[1], col[1]);
+  // legs
+  g += `<path d="M-78,52 L-112,132 M78,52 L112,132" stroke="#2a2e38" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M-140,134 L-88,134 M88,134 L140,134" stroke="#3a3f4b" stroke-width="10" stroke-linecap="round"/>`;
+  // front arms
+  g += `<path d="M-96,20 L-332,-4 M96,20 L332,-4" stroke="url(#gArm)" stroke-width="26" stroke-linecap="round" fill="none"/>`;
+  // body
+  g += `<rect x="-126" y="-50" width="252" height="114" rx="46" fill="url(#gBody)"/>`;
+  g += `<path d="M-92,-36 Q0,-52 92,-36" stroke="#fff" stroke-opacity=".28" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+  g += `<rect x="-52" y="-12" width="104" height="10" rx="5" fill="#0c0e13" opacity=".7"/>`;
+  for (let i = 0; i < 4; i++) g += `<circle cx="${-27 + i * 18}" cy="-7" r="3.2" fill="${C.green}" opacity="${i < 3 ? 0.95 : 0.3}"/>`;
+  // gimbal + camera
+  g += `<rect x="-26" y="58" width="52" height="24" rx="8" fill="#22252d"/>`;
+  g += `<circle cx="0" cy="104" r="42" fill="#14161c" stroke="#3d4350" stroke-width="5"/><circle cx="0" cy="104" r="25" fill="url(#gLens)"/><circle cx="-9" cy="95" r="6" fill="#fff" opacity=".75"/>`;
+  // front motors, LEDs, rotors
+  g += `<rect x="-352" y="-38" width="40" height="46" rx="10" fill="#4b5261"/><rect x="312" y="-38" width="40" height="46" rx="10" fill="#4b5261"/>`;
+  g += `<circle cx="-332" cy="22" r="14" fill="${C.red}" opacity=".5" filter="url(#glow)"/><circle cx="-332" cy="20" r="6" fill="${C.red}"/>`;
+  g += `<circle cx="332" cy="22" r="14" fill="${C.green}" opacity=".5" filter="url(#glow)"/><circle cx="332" cy="20" r="6" fill="${C.green}"/>`;
+  g += rotorSide(R[2].x, R[2].y, R[2].rx, R[2].ry, ph[2], hl[2], col[2]) + rotorSide(R[3].x, R[3].y, R[3].rx, R[3].ry, ph[3], hl[3], col[3]);
+  return g + extra + '</g>';
+}
+
+// Top-down view. Rotors: FL (cw), FR (ccw), BR (cw), BL (ccw)
+const TOP_ROT = [{ x: -215, y: -215, d: 1 }, { x: 215, y: -215, d: -1 }, { x: 215, y: 215, d: 1 }, { x: -215, y: 215, d: -1 }];
+function arcArrow(cx, cy, r, a0, span, d, col, p) {
+  if (p <= 0) return '';
+  const a1 = a0 + d * span * p;
+  const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+  const tang = (a1 + d * Math.PI / 2) * 180 / Math.PI;
+  return `<path d="M${f(x0)},${f(y0)} A${r},${r} 0 0 ${d > 0 ? 1 : 0} ${f(x1)},${f(y1)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" opacity="${f(clamp(p * 3))}"/>` +
+    `<path d="M-4,-17 L22,0 L-4,17 Z" fill="${col}" transform="translate(${f(x1)} ${f(y1)}) rotate(${f(tang)})" opacity="${f(clamp(p * 3))}"/>`;
+}
+function droneTop(p) {
+  const { x, y, s = 1, sy = 1, op = 1, t, hlB = 0, hlO = 0, extra = '' } = p;
+  if (op <= 0) return '';
+  let g = `<g transform="translate(${f(x)} ${f(y)}) scale(${f(s * 100) / 100} ${f(s * sy * 100) / 100})" opacity="${f(op * 100) / 100}">`;
+  g += `<path d="M-215,-215 L215,215 M215,-215 L-215,215" stroke="#2b2f3a" stroke-width="32" stroke-linecap="round"/>`;
+  g += `<path d="M-215,-215 L215,215 M215,-215 L-215,215" stroke="#454b59" stroke-width="8" stroke-linecap="round"/>`;
+  TOP_ROT.forEach((r, i) => {
+    const hl = r.d > 0 ? hlB : hlO, col = r.d > 0 ? C.blue : C.orange, R = 150;
+    if (hl > 0) g += `<circle cx="${r.x}" cy="${r.y}" r="${R}" fill="${col}" opacity="${f(hl * 0.22)}" filter="url(#soft)"/>`;
+    g += `<circle cx="${r.x}" cy="${r.y}" r="${R}" fill="${hl > 0 ? col : '#fff'}" fill-opacity="${f(0.06 + 0.08 * hl)}" stroke="${hl > 0 ? col : '#fff'}" stroke-opacity="${f(0.22 + 0.55 * hl)}" stroke-width="2.5"/>`;
+    const ph = r.d * t * 5.2 + i;
+    for (let k = 0; k < 4; k++) {
+      const a = ph - r.d * k * 0.3, bx = (R - 8) * Math.cos(a), by = (R - 8) * Math.sin(a);
+      g += `<line x1="${f(r.x - bx)}" y1="${f(r.y - by)}" x2="${f(r.x + bx)}" y2="${f(r.y + by)}" stroke="#eef1f7" stroke-opacity="${[0.85, 0.34, 0.16, 0.07][k]}" stroke-width="${[13, 15, 17, 19][k]}" stroke-linecap="round"/>`;
+    }
+    g += `<circle cx="${r.x}" cy="${r.y}" r="27" fill="#3d4350" stroke="#596072" stroke-width="3"/><circle cx="${r.x}" cy="${r.y}" r="9" fill="#9aa3b5"/>`;
+    const base = r.d * t * 0.9 + i * 0.7;
+    g += arcArrow(r.x, r.y, 176, base, 1.7, r.d, col, eo(hl)) + arcArrow(r.x, r.y, 176, base + Math.PI, 1.7, r.d, col, eo(hl));
+  });
+  g += `<rect x="-88" y="-136" width="176" height="272" rx="72" fill="url(#gBody)"/>`;
+  g += `<path d="M-56,-104 Q0,-128 56,-104" stroke="#fff" stroke-opacity=".28" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  g += `<rect x="-44" y="-6" width="88" height="104" rx="22" fill="#0d0f14" opacity=".65"/>`;
+  g += `<circle cx="0" cy="-74" r="30" fill="#14161c" stroke="#3d4350" stroke-width="4"/><circle cx="0" cy="-74" r="17" fill="url(#gLens)"/>`;
+  return g + extra + '</g>';
+}
+
+function chip(x, y, text, col, p, o = {}) {
+  if (p <= 0) return '';
+  const fs = o.fs || 26, w = text.length * fs * 0.68 + 44, h = fs + 30, sc = 0.6 + 0.4 * p;
+  const solid = o.solid;
+  return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(sc * 100) / 100})" opacity="${f(clamp(p * 1.6))}">
+    <rect x="${f(-w / 2)}" y="${-h / 2}" width="${f(w)}" height="${h}" rx="${h / 2}" fill="${solid ? col : '#10141c'}" stroke="${col}" stroke-width="2.5"/>
+    <text x="0" y="${fs * 0.36}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700" font-size="${fs}" letter-spacing="1.5" fill="${solid ? C.ink : col}">${text}</text></g>`;
+}
+function arrow(x0, y0, x1, y1, col, p, wd = 12) {
+  if (p <= 0) return '';
+  const ex = lerp(x0, x1, p), ey = lerp(y0, y1, p), ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
+  return `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(ex)}" y2="${f(ey)}" stroke="${col}" stroke-width="${wd}" stroke-linecap="round" opacity="${f(clamp(p * 4))}"/>
+    <path d="M-6,-${wd * 1.9} L${wd * 2.6},0 L-6,${wd * 1.9} Z" fill="${col}" transform="translate(${f(ex)} ${f(ey)}) rotate(${f(ang)})" opacity="${f(clamp(p * 4))}"/>`;
+}
+// air pushed down under a rotor (drawn in drone-local coordinates)
+function airStream(seed, cx, cy, rx, strength, t, speed = 1) {
+  if (strength <= 0) return '';
+  let s = '';
+  const L = 330;
+  for (let i = 0; i < 26; i++) {
+    const r1 = rnd(seed * 97 + i), r2 = rnd(seed * 31 + i * 7.3), r3 = rnd(seed * 13 + i * 3.1);
+    const d = ((t * 290 * speed * (0.75 + r3 * 0.5) + r1 * L) % L), k = d / L;
+    const x = cx + (r2 - 0.5) * 2 * rx * (0.78 + k * 0.35), y = cy + 14 + d;
+    const o = strength * Math.sin(Math.PI * clamp(k * 1.15)) * 0.9, len = 14 + 20 * r3;
+    s += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x)}" y2="${f(y + len)}" stroke="${C.amber}" stroke-width="${f(3 + r3 * 3)}" stroke-linecap="round" opacity="${f(o * 100) / 100}"/>`;
+  }
+  return s;
+}
+
+/* ---------- motion that spans scenes ---------- */
+function travelled(t) { // how far the scenery has slid past once the drone tilts
+  let d = 0; for (let x = TILT; x < t; x += 1 / 60) d += pr(x, TILT + 0.1, 0.7) * (1 - pr(x, T.s5 - 0.1, 0.5)) / 60; return d;
+}
+const GUSTS = [[T.s5 + 0.55, 11], [T.s5 + 1.6, -9], [T.s5 + 2.55, 7]];
+function gustAngle(t) { let a = 0; for (const [g, A] of GUSTS) { const x = t - g; if (x > 0) a += A * Math.exp(-4.6 * x) * Math.sin(13 * x); } return a; }
+
+/* ---------- frame ---------- */
+function frame(t) {
+  let s = DEFS + `<rect width="1080" height="1920" fill="url(#bg)"/>`;
+
+  // drifting dust; streaks left when the drone flies right
+  const mv = pr(t, TILT + 0.1, 0.7) * (1 - pr(t, T.s5 - 0.1, 0.5)), dist = travelled(t);
+  for (let i = 0; i < 70; i++) {
+    const depth = 0.3 + rnd(i * 3.3) * 0.7;
+    let x = (rnd(i) * 1080 + t * 6 * depth - dist * 1500 * depth) % 1080; if (x < 0) x += 1080;
+    const y = (rnd(i + 50) * 1090 + 540 + Math.sin(t * 0.6 + i) * 8), len = mv * 90 * depth;
+    s += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x + len + 0.1)}" y2="${f(y)}" stroke="#cfd8ea" stroke-width="${f(2 + depth * 2.5)}" stroke-linecap="round" opacity="${f((0.1 + 0.28 * depth) * 100) / 100}"/>`;
+  }
+
+  /* ----- shared front-view drone state ----- */
+  const inS3 = t >= T.s3 - 0.3 && t < T.s4 + 0.35;
+  const frontOp = t < T.s3 ? 1 - pr(t, T.s3 - 0.28, 0.3) : pr(t, T.s4 - 0.05, 0.32);
+  const frontSy = t < T.s3 ? 1 + 0.55 * eio(pr(t, T.s3 - 0.3, 0.32)) : 1.55 - 0.55 * eo(pr(t, T.s4 - 0.05, 0.4));
+  const lift = 46 * eio(pr(t, wt('pushes'), 0.9)) * (t < T.s3 ? 1 : 0);
+  const to5 = eio(pr(t, T.s5 - 0.05, 0.7));
+  const tiltP = spring(t, TILT, 5.5, 9);
+  const fx = 540 + 14 * eio(pr(t, TILT, 1.1)) * (1 - to5);
+  const fy = lerp(1010, 820, to5) - lift + Math.sin(t * 2.3) * 9;
+  const fs = lerp(1, 0.6, to5);
+  const frot = (t >= T.s4 ? 13 * tiltP * (1 - to5) : 0) + gustAngle(t);
+
+  // ground + shadow
+  const gOp = (1 - to5 * 0.0) * (inS3 ? frontOp : 1);
+  const groundY = lerp(1500, 1085, to5);
+  s += `<ellipse cx="${f(fx)}" cy="${f(groundY)}" rx="${f(300 * fs - lift)}" ry="${f(26 * fs)}" fill="#000" opacity="${f(0.55 * gOp * frontOp)}" filter="url(#soft)"/>`;
+  s += `<line x1="140" y1="${f(groundY + 4)}" x2="940" y2="${f(groundY + 4)}" stroke="#fff" stroke-opacity="${f(0.1 * frontOp * (1 - to5))}" stroke-width="2" stroke-dasharray="3 12"/>`;
+
+  /* ----- scene 1: hover, no wings ----- */
+  let extra = '';
+  if (t < T.s2 + 0.3) {
+    const a = eo(pr(t, wt('no') - 0.15, 0.35)), x = pr(t, wt('wings') + 0.15, 0.3), gone = eio(pr(t, wt('wings') + 0.75, 0.5));
+    if (a > 0 && gone < 1) {
+      const wo = a * (1 - gone);
+      [-1, 1].forEach(sd => {
+        extra += `<g transform="translate(0 ${f(gone * 120)}) rotate(${f(sd * gone * 16)})" opacity="${f(wo)}">
+          <path d="M${sd * 120},-6 L${sd * 505},26 L${sd * 505},70 L${sd * 120},66 Z" fill="#fff" fill-opacity=".04" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-dasharray="12 10" stroke-linejoin="round"/>
+          <g transform="translate(${sd * 420} 148) scale(${f(0.4 + 0.6 * eo(x))})" opacity="${f(x)}"><circle r="34" fill="${C.red}"/><path d="M-13,-13 L13,13 M13,-13 L-13,13" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g></g>`;
+      });
+    }
+    const q = eo(pr(t, wt('how') - 0.05, 0.35)) * (1 - pr(t, T.s2 - 0.1, 0.3));
+    if (q > 0) {
+      s += `<line x1="540" y1="${f(fy + 160)}" x2="540" y2="1490" stroke="#fff" stroke-opacity="${f(0.45 * q)}" stroke-width="3" stroke-dasharray="6 10"/>`;
+      s += `<path d="M522,${f(fy + 176)} L540,${f(fy + 158)} L558,${f(fy + 176)} M522,1474 L540,1492 L558,1474" stroke="#fff" stroke-opacity="${f(0.6 * q)}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+      s += `<g transform="translate(540 ${f((fy + 160 + 1490) / 2)}) scale(${f(0.5 + 0.5 * spring(t, wt('how') - 0.05, 7, 12))})" opacity="${f(q)}"><circle r="46" fill="#10141c" stroke="${C.amber}" stroke-width="3"/><text y="20" text-anchor="middle" font-family="Inter Display, Inter" font-weight="800" font-size="56" fill="${C.amber}">?</text></g>`;
+    }
+  }
+
+  /* ----- scene 2: thrust ----- */
+  let hl = [0, 0, 0, 0], col = ['#fff', '#fff', '#fff', '#fff'], speed = [1, 1, 1, 1];
+  if (t >= T.s2 - 0.1 && t < T.s3 + 0.1) {
+    const order = [2, 0, 1, 3];
+    order.forEach((ri, k) => {
+      const p = spring(t, wt('four') + k * 0.13, 8, 12), hold = 1 - pr(t, wt('and') - 0.1, 0.5);
+      hl[ri] = clamp(p) * Math.max(hold, 0.35); col[ri] = C.amber;
+      const tag = clamp(p) * (1 - pr(t, wt('push') - 0.05, 0.25)), R = FR_ROT[ri];
+      if (tag > 0) extra += `<g transform="translate(${R.x} ${R.y - (ri < 2 ? 66 : 84)}) scale(${f(0.5 + 0.5 * p)})" opacity="${f(tag)}"><circle r="30" fill="${C.amber}"/><text y="13" text-anchor="middle" font-family="JetBrains Mono" font-weight="800" font-size="36" fill="${C.ink}">${k + 1}</text></g>`;
+    });
+    const air = pr(t, wt('push') - 0.05, 0.45) * (1 - pr(t, T.s3 - 0.3, 0.25));
+    extra = airStream(1, FR_ROT[0].x, FR_ROT[0].y, FR_ROT[0].rx * 0.8, air * 0.5, t) + airStream(2, FR_ROT[1].x, FR_ROT[1].y, FR_ROT[1].rx * 0.8, air * 0.5, t) +
+      airStream(3, FR_ROT[2].x, FR_ROT[2].y, FR_ROT[2].rx, air, t) + airStream(4, FR_ROT[3].x, FR_ROT[3].y, FR_ROT[3].rx, air, t) + extra;
+    const lab = eo(pr(t, wt('down') - 0.1, 0.3)) * (1 - pr(t, T.s3 - 0.35, 0.25));
+    if (lab > 0) {
+      s += chip(208, fy + 440, 'AIR DOWN', C.amber, lab) + chip(872, fy + 440, 'AIR DOWN', C.amber, lab);
+      s += arrow(208, fy + 300, 208, fy + 388, C.amber, lab, 9) + arrow(872, fy + 300, 872, fy + 388, C.amber, lab, 9);
+    }
+    const up = eo(pr(t, wt('pushes') - 0.05, 0.45)) * (1 - pr(t, T.s3 - 0.35, 0.25));
+    if (up > 0) {
+      s += arrow(208, fy - 110, 208, fy - 290, C.green, up, 14) + arrow(872, fy - 110, 872, fy - 290, C.green, up, 14);
+      s += chip(540, fy - 235, 'LIFT', C.green, eo(pr(t, wt('back'), 0.3)) * (1 - pr(t, T.s3 - 0.35, 0.25)), { solid: true, fs: 34 });
+    }
+  }
+
+  /* ----- scene 4: steer by speeding up one side ----- */
+  if (t >= T.s4 - 0.1) {
+    const fast = eio(pr(t, wt('speeds') - 0.1, 0.6)) * (1 - to5), show = eo(pr(t, wt('it', 1) - 0.1, 0.35)) * (1 - pr(t, T.s5 - 0.25, 0.3));
+    hl[0] = hl[2] = fast; col[0] = col[2] = C.amber; speed[0] = speed[2] = 1 + fast * 1.4;
+    const air = pr(t, T.s4 + 0.3, 0.4) * (1 - pr(t, T.s5 - 0.3, 0.3));
+    extra += airStream(5, FR_ROT[2].x, FR_ROT[2].y, FR_ROT[2].rx, air * (0.45 + 0.55 * fast), t, 1 + fast * 0.7) + airStream(6, FR_ROT[3].x, FR_ROT[3].y, FR_ROT[3].rx, air * 0.45, t);
+    if (show > 0) {
+      const rpmL = Math.round(lerp(5400, 7200, fast) / 10) * 10;
+      extra += `<g transform="translate(-332 -150)">${chip(0, 0, rpmL.toLocaleString('en-US') + ' RPM', C.amber, show, { solid: fast > 0.5 })}</g>`;
+      extra += `<g transform="translate(332 -150)">${chip(0, 0, '5,400 RPM', '#9aa3b5', show)}</g>`;
+    }
+    const dir = eo(pr(t, TILT + 0.25, 0.5)) * (1 - pr(t, T.s5 - 0.25, 0.25));
+    if (dir > 0) {
+      s += arrow(fx - 120, fy + 300, fx + 170, fy + 300, '#fff', dir, 11);
+      s += chip(fx + 20, fy + 372, 'IT MOVES THIS WAY', '#ffffff', dir, { fs: 24 });
+    }
+  }
+
+  const base = t * 11;
+  const phF = [base * speed[0] + (speed[0] - 1) * 3, base + 1, base * speed[2] + 2, base + 3];
+  s += droneFront({ x: fx, y: fy, s: fs, sy: frontSy, rot: frot, op: frontOp, ph: phF, hl, col, extra });
+
+  /* ----- scene 3: top view, counter-rotating pairs ----- */
+  if (inS3) {
+    const op = pr(t, T.s3 - 0.1, 0.35) * (1 - pr(t, T.s4 - 0.3, 0.3));
+    const sy = t < T.s4 - 0.4 ? lerp(0.45, 1, eo(pr(t, T.s3 - 0.1, 0.5))) : lerp(1, 0.45, eio(pr(t, T.s4 - 0.35, 0.35)));
+    const hlB = pr(t, wt('clockwise') - 0.15, 0.45), hlO = pr(t, wt('counter-clockwise') - 0.1, 0.45);
+    const bal = eo(pr(t, wt('so') - 0.05, 0.5)), lock = spring(t, wt('still') - 0.05, 8, 12);
+    const wob = 3.2 * Math.sin(t * 7) * pr(t, T.s3 + 0.2, 0.3) * (1 - eo(pr(t, wt('stays'), 0.5)));
+    let ex = '';
+    if (bal > 0) {
+      const fade = 1 - pr(t, wt('still') + 0.1, 0.3);
+      ex += `<g opacity="${f(fade)}">` + arcArrow(0, 0, 118, -2.3 + t * 1.5, 1.5, 1, C.blue, bal) + arcArrow(0, 0, 118, 0.85 - t * 1.5, 1.5, -1, C.orange, bal) + '</g>';
+    }
+    if (lock > 0) ex += `<g transform="translate(0 44) scale(${f(lock)})"><circle r="34" fill="${C.green}"/><path d="M-15,1 L-4,12 L16,-10" stroke="${C.ink}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    s += `<g transform="rotate(${f(wob)} 540 1030)">` + droneTop({ x: 540, y: 1030, s: 1, sy, op, t, hlB, hlO, extra: ex }) + '</g>';
+    const out = 1 - pr(t, T.s4 - 0.35, 0.25);
+    s += chip(325, 628, 'CLOCKWISE', C.blue, eo(hlB) * out) + chip(755, 1432, 'CLOCKWISE', C.blue, eo(pr(t, wt('clockwise') + 0.1, 0.4)) * out);
+    s += chip(755, 628, 'COUNTER', C.orange, eo(hlO) * out) + chip(325, 1432, 'COUNTER', C.orange, eo(pr(t, wt('counter-clockwise') + 0.25, 0.4)) * out);
+    s += chip(540, 1580, 'TWISTS CANCEL OUT', C.green, clamp(lock) * out, { solid: true, fs: 30 });
+  }
+
+  /* ----- scene 5: flight controller ----- */
+  if (t >= T.s5 - 0.1) {
+    const cp = spring(t, T.s5 + 0.1, 6, 8), cy = 1180 + (1 - cp) * 700, loc = t - T.s5;
+    // wind gusts
+    for (const [g, A] of GUSTS) {
+      const x = t - g + 0.25; if (x < 0 || x > 0.7) continue;
+      for (let i = 0; i < 5; i++) {
+        const dir = A > 0 ? 1 : -1, px = (dir > 0 ? 80 : 1000) + dir * x * 900 * (0.8 + rnd(i + g) * 0.4), py = 700 + i * 46;
+        s += `<line x1="${f(px)}" y1="${py}" x2="${f(px - dir * 130)}" y2="${py}" stroke="#cfe3ff" stroke-width="5" stroke-linecap="round" opacity="${f(0.55 * Math.sin(Math.PI * x / 0.7))}"/>`;
+      }
+    }
+    // connector from drone to card
+    s += `<line x1="540" y1="${f(fy + 100)}" x2="540" y2="${f(cy)}" stroke="${C.green}" stroke-opacity="${f(0.5 * clamp(cp))}" stroke-width="3" stroke-dasharray="4 10" stroke-dashoffset="${f(-t * 40)}"/>`;
+    s += `<circle cx="${f(fx)}" cy="${f(fy)}" r="${f(24 + 6 * Math.sin(t * 9))}" fill="none" stroke="${C.green}" stroke-width="3" opacity="${f(0.8 * clamp(cp))}"/>`;
+    let c = `<g transform="translate(0 ${f(cy)})" opacity="${f(clamp(cp * 1.5))}">`;
+    c += `<rect x="90" y="0" width="900" height="470" rx="40" fill="url(#gCard)" stroke="#2a3344" stroke-width="2.5"/>`;
+    // circuit board
+    c += `<rect x="124" y="34" width="330" height="402" rx="26" fill="#0b241d" stroke="#1d5a47" stroke-width="2.5"/>`;
+    const tr = [[289, 150, 289, 70, 190, 70], [344, 180, 420, 180, 420, 90], [234, 290, 160, 290, 160, 380], [344, 300, 400, 300, 400, 400, 300, 400], [234, 190, 170, 190, 170, 130], [289, 330, 289, 400, 210, 400]];
+    tr.forEach((q, i) => {
+      let d = `M${q[0]},${q[1]}`; for (let k = 2; k < q.length; k += 2) d += ` L${q[k]},${q[k + 1]}`;
+      c += `<path d="${d}" fill="none" stroke="${C.green}" stroke-opacity=".4" stroke-width="4" stroke-linejoin="round"/>`;
+      c += `<path d="${d}" fill="none" stroke="${C.green}" stroke-width="4" stroke-linecap="round" stroke-dasharray="26 260" stroke-dashoffset="${f(-((t * 330 + i * 60) % 286))}"/>`;
+      c += `<circle cx="${q[q.length - 2]}" cy="${q[q.length - 1]}" r="7" fill="#0b241d" stroke="${C.green}" stroke-width="3"/>`;
+    });
+    for (let i = 0; i < 6; i++) c += `<rect x="${222}" y="${166 + i * 25}" width="14" height="9" rx="2" fill="#c9a04a"/><rect x="${342}" y="${166 + i * 25}" width="14" height="9" rx="2" fill="#c9a04a"/><rect x="${250 + i * 15}" y="148" width="9" height="14" rx="2" fill="#c9a04a"/><rect x="${250 + i * 15}" y="318" width="9" height="14" rx="2" fill="#c9a04a"/>`;
+    c += `<rect x="234" y="160" width="110" height="160" rx="12" fill="${C.green}" opacity="${f(0.25 + 0.2 * Math.sin(t * 12))}" filter="url(#glow)"/>`;
+    c += `<rect x="234" y="160" width="110" height="160" rx="12" fill="#14171e" stroke="${C.green}" stroke-width="3"/>`;
+    c += `<circle cx="252" cy="178" r="5" fill="#3a404c"/><text x="289" y="234" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="17" fill="#dfe6f3" letter-spacing="1">FLIGHT</text><text x="289" y="258" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="17" fill="#dfe6f3" letter-spacing="1">CHIP</text>`;
+    // tilt trace
+    c += `<text x="494" y="74" font-family="JetBrains Mono" font-weight="700" font-size="22" fill="#8b94a6" letter-spacing="2">TILT SENSOR</text>`;
+    const ang = gustAngle(t);
+    c += `<text x="950" y="76" text-anchor="end" font-family="JetBrains Mono" font-weight="700" font-size="30" fill="${Math.abs(ang) > 1.2 ? C.amber : C.green}">${(ang >= 0 ? '+' : '−') + Math.abs(ang).toFixed(1)}°</text>`;
+    c += `<line x1="494" y1="170" x2="950" y2="170" stroke="#fff" stroke-opacity=".18" stroke-width="2" stroke-dasharray="4 8"/>`;
+    let pts = ''; for (let i = 0; i <= 114; i++) { const tt = t - 1.9 + i * (1.9 / 114); pts += `${494 + i * 4},${f(170 - gustAngle(tt) * 8)} `; }
+    c += `<polyline points="${pts}" fill="none" stroke="${C.amber}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="950" cy="${f(170 - ang * 8)}" r="9" fill="${C.amber}"/>`;
+    c += `<text x="494" y="262" font-family="JetBrains Mono" font-size="19" fill="#5d6677" letter-spacing="1">LEVEL</text>`;
+    // counter
+    const n = Math.max(0, Math.floor((loc - 0.3) * 500));
+    c += `<line x1="494" y1="290" x2="950" y2="290" stroke="#2a3344" stroke-width="2"/>`;
+    c += `<text x="494" y="382" font-family="JetBrains Mono" font-weight="800" font-size="92" fill="#fff" letter-spacing="-2">${n.toLocaleString('en-US')}</text>`;
+    c += `<text x="494" y="426" font-family="JetBrains Mono" font-weight="700" font-size="21" fill="${C.green}" letter-spacing="1.5">CORRECTIONS · ~500 EVERY SECOND</text>`;
+    s += c + '</g>';
+  }
+
+  /* ----- footer: step rail + note ----- */
+  const segW = 168, gap = 15, x0 = 90;
+  SCENES.forEach(([name, st], i) => {
+    const en = i + 1 < SCENES.length ? SCENES[i + 1][1] : DUR, p = pr(t, st, en - st), on = t >= st && t < en, x = x0 + i * (segW + gap);
+    s += `<rect x="${x}" y="1808" width="${segW}" height="6" rx="3" fill="#fff" opacity=".14"/><rect x="${x}" y="1808" width="${f(segW * p)}" height="6" rx="3" fill="${on ? C.amber : '#fff'}" opacity="${on ? 1 : 0.55}"/>`;
+    s += `<text x="${x}" y="1790" font-family="JetBrains Mono" font-weight="700" font-size="20" letter-spacing="2" fill="${on ? '#fff' : (t >= en ? '#8b94a6' : '#4c5362')}">${name}</text>`;
+  });
+  s += `<text x="90" y="1712" font-family="Inter" font-weight="500" font-size="22" fill="#6b7384">Simplified illustration</text>`;
+  // vignette
+  s += `<rect width="1080" height="1920" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="160" filter="url(#soft)"/>`;
+  return s;
+}
+
+const svg = document.getElementById('svg'), cap = document.getElementById('cap');
+window.renderAt = t => { svg.innerHTML = frame(t); cap.innerHTML = captions(t); };
+window.DURATION = DUR;
+renderAt(+(new URLSearchParams(location.search).get('t') || 0));
+</script>
+</body>
+</html>
