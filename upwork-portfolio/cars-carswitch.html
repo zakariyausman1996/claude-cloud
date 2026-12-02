@@ -1,0 +1,88 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+  .mets{justify-content:space-evenly} .mets .met b{font-size:84px; width:250px} .mets .met span{font-size:34px} .mets .met small{font-size:25px}
+  .met + .met{padding-top:34px}
+  .big b small{font-size:.5em; letter-spacing:-3px}
+  .worked { margin-top:52px; padding:26px 34px; display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+  .worked .t { font-family:Inter,sans-serif; font-weight:800; font-size:26px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-right:8px; }
+  .rows .row:nth-child(1), .rows .row:nth-child(2){flex:1.2} .rows .row:nth-child(3){flex:.8}
+  #s3 .two{height:900px}
+  #s3 .del ul{gap:46px}
+  .worked .pill{font-size:25px; height:52px; padding:0 18px}
+  .worked{gap:12px}
+</style></head>
+<body>
+<template id="tk"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#0D1B3A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></template>
+
+<!-- 1. COVER -->
+<section class="slide" id="s1">
+  <div class="tagrow"><span class="tag">SEO case study</span><span>CarSwitch · Cars · UAE</span></div>
+  <div class="h1">More clicks and leads<br>from Google in 8 months</div>
+  <div class="hero">
+    <div class="big sm dark"><b>100+</b><span>competitive keywords moved<br>into Google's top 5</span></div>
+    <div class="mets card">
+      <div class="met"><b>+20%</b><span>organic clicks<small>in 8 months</small></span></div>
+      <div class="met"><b>+9%</b><span>leads<small>in 8 months</small></span></div>
+    </div>
+  </div>
+  <div class="worked card"><span class="t">Worked on</span><span class="pill">Content</span><span class="pill">FAQs</span><span class="pill">Schema</span><span class="pill">Hreflang</span><span class="pill">Internal links</span><span class="pill">Link building</span></div>
+</section>
+
+<!-- 2. APPROACH -->
+<section class="slide" id="s2">
+  <div class="tagrow"><span class="tag">How I did it</span><span>3 levers for more clicks and leads</span></div>
+  <div class="rows">
+    <div class="row card">
+      <div class="q"><i>1 · CONTENT</i><b>Better pages<br>for buyers</b></div>
+      <ul>
+        <li data-t>Optimised titles, headings and page content</li>
+        <li data-t>Added FAQs and suggested blog topics to win more searches</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>2 · TECHNICAL</i><b>A clean site<br>for Google</b></div>
+      <ul>
+        <li data-t>Fixed internal linking, schema markup, hreflang and robots meta tags</li>
+        <li data-t>Solved indexing and enhancement issues found in Search Console</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>3 · LINKS</i><b>More authority</b></div>
+      <ul>
+        <li data-t>Built links aimed at long-tail keywords with room to grow</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. IMPACT -->
+<section class="slide" id="s3">
+  <div class="tagrow"><span class="tag">Impact</span><span>What changed and what I delivered</span></div>
+  <div class="two">
+    <div class="res dark">
+      <h3>Results</h3>
+      <div class="it"><b>100+</b><span>competitive, high-volume keywords moved into Google's top 5</span></div>
+      <div class="it"><b>+20%</b><span>organic clicks in 8 months</span></div>
+      <div class="it"><b>+9%</b><span>leads in 8 months</span></div>
+    </div>
+    <div class="del card">
+      <h3>What I delivered</h3>
+      <ul>
+        <li data-t>Title, heading and content updates</li>
+        <li data-t>FAQ content and blog topic ideas</li>
+        <li data-t>Schema, hreflang and robots meta tag fixes</li>
+        <li data-t>Internal linking fixes</li>
+        <li data-t>Search Console indexing fixes</li>
+        <li data-t>Link building for long-tail keywords</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+  const tk = document.getElementById('tk').content;
+  document.querySelectorAll('[data-t]').forEach(li => li.prepend(tk.cloneNode(true)));
+</script>
+</body></html>
