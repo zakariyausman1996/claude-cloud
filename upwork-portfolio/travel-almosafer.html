@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>.rows .row:nth-child(1){flex:1.35} .rows .row:nth-child(2){flex:1}</style></head>
+<body>
+<template id="tk"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#0D1B3A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></template>
+
+<!-- 1. COVER -->
+<section class="slide" id="s1">
+  <div class="tagrow"><span class="tag">SEO case study</span><span>Almosafer · Travel · 1M+ pages</span></div>
+  <div class="h1">More revenue from Google<br>for a big travel site</div>
+  <div class="hero">
+    <div class="big sm dark"><b>+9.5%</b><span>organic revenue share<br>in 1 year</span></div>
+    <div class="mets card">
+      <div class="met"><b>+18%</b><span>organic market share</span></div>
+      <div class="met"><b>+23%</b><span>click-through rate<small>from Google results</small></span></div>
+      <div class="met"><b>+9%</b><span>session-to-search<small>visitors who start a search</small></span></div>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat card"><b>1M+</b><span>pages</span></div>
+    <div class="stat card"><b>EN + AR</b><span>English and Arabic search</span></div>
+    <div class="stat card"><b>3</b><span>SEO specialists led</span></div>
+  </div>
+</section>
+
+<!-- 2. APPROACH -->
+<section class="slide" id="s2">
+  <div class="tagrow"><span class="tag">How I did it</span><span>3 levers for organic growth</span></div>
+  <div class="rows">
+    <div class="row card">
+      <div class="q"><i>1 · LANDING PAGES</i><b>Pages for what<br>people search</b></div>
+      <ul>
+        <li data-t>Built programmatic pages: hotels by destination, hotels near landmarks, chalets, city and attraction guides</li>
+        <li data-t>Created reusable templates with modular content in English and Arabic</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>2 · AUTHORITY</i><b>Help Google<br>trust the site</b></div>
+      <ul>
+        <li data-t>Grouped pages into topic clusters to build authority</li>
+        <li data-t>Improved internal linking across the site</li>
+        <li data-t>Ran a backlink plan tailored to the key pages</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>3 · TESTING</i><b>More clicks<br>and searches</b></div>
+      <ul>
+        <li data-t>A/B tested titles and descriptions, and added flight, hotel and FAQ schema for rich results</li>
+        <li data-t>Tested landing page layouts and search widgets in Google Optimize</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. IMPACT -->
+<section class="slide" id="s3">
+  <div class="tagrow"><span class="tag">Impact</span><span>What changed and what I delivered</span></div>
+  <div class="two">
+    <div class="res dark grid">
+      <h3>Results</h3>
+      <div class="it"><b>+9.5%</b><span>organic revenue share in 1 year</span></div>
+      <div class="it"><b>+18%</b><span>organic market share</span></div>
+      <div class="it"><b>+23%</b><span>click-through rate from Google</span></div>
+      <div class="it"><b>+9%</b><span>session-to-search rate</span></div>
+    </div>
+    <div class="del card">
+      <h3>What I delivered</h3>
+      <ul>
+        <li data-t>SEO roadmap, shared with senior stakeholders</li>
+        <li data-t>Programmatic landing page system</li>
+        <li data-t>Page templates and briefs in English and Arabic</li>
+        <li data-t>Internal linking structure</li>
+        <li data-t>Flight, hotel and FAQ schema</li>
+        <li data-t>A/B tests on titles, layouts and widgets</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tools"><span class="t">Tools</span><span class="pill">Google Optimize</span><span class="pill">Search Console</span><span class="pill">Tableau</span></div>
+</section>
+
+<script>
+  const tk = document.getElementById('tk').content;
+  document.querySelectorAll('[data-t]').forEach(li => li.prepend(tk.cloneNode(true)));
+</script>
+</body></html>
