@@ -1,0 +1,152 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --y:#FFC20E; --y2:#FFD84D; --navy:#0D1B3A; --navy2:#1B2A4F; --paper:#FFFBEF; --muted:#4A5675; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#ddd; font-family:'Inter Display',Inter,sans-serif; color:var(--navy); }
+  .slide { position:relative; width:1600px; height:1200px; overflow:hidden; background:var(--y); padding:88px 96px; }
+  .slide::before { content:''; position:absolute; inset:0; pointer-events:none;
+    background-image: radial-gradient(rgba(13,27,58,.09) 2.4px, transparent 3px); background-size:32px 32px; }
+  .slide > * { position:relative; }
+  .tagrow { display:flex; align-items:center; gap:20px; font-family:Inter,sans-serif; font-weight:800; font-size:26px; letter-spacing:2px; text-transform:uppercase; }
+  .tag { background:var(--navy); color:var(--y); padding:12px 22px; border-radius:12px; }
+  .h1 { font-weight:900; font-size:92px; line-height:.98; letter-spacing:-3px; margin-top:34px; }
+  .h2 { font-weight:900; font-size:80px; line-height:1; letter-spacing:-2.5px; margin-top:30px; }
+  .lead { font-family:Inter,sans-serif; font-weight:600; font-size:34px; color:var(--navy2); margin-top:16px; }
+  .card { background:#fff; border:5px solid var(--navy); border-radius:28px; box-shadow:0 10px 0 var(--navy); }
+  .dark { background:var(--navy); color:#fff; border-radius:28px; box-shadow:0 10px 0 rgba(13,27,58,.35); }
+  .pill { display:inline-flex; align-items:center; height:56px; padding:0 24px; border-radius:999px; background:#fff; border:4px solid var(--navy);
+    font-weight:800; font-size:28px; }
+  .tick { width:42px; height:42px; border-radius:50%; background:var(--y); display:grid; place-items:center; flex:none; }
+  .tick svg { width:26px; height:26px; }
+  .foot { position:absolute; left:96px; right:96px; bottom:52px; display:flex; justify-content:space-between;
+    font-family:Inter,sans-serif; font-weight:700; font-size:24px; letter-spacing:1.5px; text-transform:uppercase; color:var(--navy2); opacity:.75; }
+
+  /* slide 1 */
+  .hero { display:grid; grid-template-columns: 620px minmax(0,1fr); gap:44px; margin-top:48px; height:470px; }
+  .big { padding:40px 44px; }
+  .big { display:flex; flex-direction:column; justify-content:center; }
+  .big b { display:block; font-size:200px; font-weight:900; letter-spacing:-8px; line-height:.86; color:var(--y); }
+  .big span { display:block; font-family:Inter,sans-serif; font-size:36px; font-weight:700; line-height:1.25; margin-top:22px; }
+  .bars { padding:40px 44px; display:flex; flex-direction:column; justify-content:center; gap:30px; }
+  .bars .lbl { font-family:Inter,sans-serif; font-weight:800; font-size:26px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); }
+  .bar { display:flex; align-items:center; gap:22px; }
+  .bar .k { width:130px; font-weight:800; font-size:32px; }
+  .bar .v { height:72px; border-radius:14px; background:#E7E2D2; border:4px solid var(--navy); }
+  .bar .v.after { background:var(--y); position:relative; }
+  .bar .v.after::after { content:'+20%'; position:absolute; right:-18px; top:50%; transform:translate(100%,-50%);
+    font-weight:900; font-size:44px; }
+  .engines { display:flex; flex-wrap:wrap; gap:14px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-top:52px; }
+  .stat { padding:28px 34px; }
+  .stat b { display:block; font-size:70px; font-weight:900; letter-spacing:-2px; line-height:1; }
+  .stat span { display:block; font-family:Inter,sans-serif; font-size:29px; font-weight:700; color:var(--muted); margin-top:10px; line-height:1.2; }
+
+  /* slide 2 */
+  .rows { display:flex; flex-direction:column; gap:34px; margin-top:44px; height:920px; }
+  .rows .row { flex:1; }
+  .rows .row:nth-child(2) { flex:1.35; }
+  .row { display:grid; grid-template-columns: 430px 1fr; overflow:hidden; }
+  .row .q { background:var(--navy); color:#fff; padding:34px 36px; display:flex; flex-direction:column; justify-content:center; }
+  .row .q i { font-style:normal; font-family:Inter,sans-serif; font-weight:800; font-size:24px; letter-spacing:2.5px; color:var(--y); }
+  .row .q b { font-size:50px; font-weight:900; letter-spacing:-1px; line-height:1.05; margin-top:10px; }
+  .row ul { list-style:none; padding:28px 36px; display:flex; flex-direction:column; justify-content:center; gap:16px; }
+  .row li { display:flex; gap:18px; align-items:flex-start; font-family:Inter,sans-serif; font-size:33px; font-weight:600; line-height:1.28; }
+  .row li .tick { margin-top:-2px; }
+
+  /* slide 3 */
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap:40px; margin-top:48px; height:800px; }
+  .res { padding:44px 48px; display:flex; flex-direction:column; justify-content:space-between; }
+  .res .it b { display:block; font-size:88px; font-weight:900; letter-spacing:-2.5px; color:var(--y); line-height:1; }
+  .res .it span { display:block; font-family:Inter,sans-serif; font-size:33px; font-weight:600; line-height:1.25; margin-top:8px; }
+  .del { padding:44px 48px; }
+  .del h3, .res h3 { font-family:Inter,sans-serif; font-weight:800; font-size:26px; letter-spacing:2.5px; text-transform:uppercase; }
+  .res h3 { color:var(--y); }
+  .del ul { list-style:none; margin-top:34px; display:flex; flex-direction:column; gap:34px; }
+  .del li { display:flex; gap:18px; align-items:flex-start; font-family:Inter,sans-serif; font-size:33px; font-weight:700; line-height:1.25; }
+  .tools { display:flex; flex-wrap:wrap; gap:14px; margin-top:52px; align-items:center; }
+  .tools .t { font-family:Inter,sans-serif; font-weight:800; font-size:26px; letter-spacing:2px; text-transform:uppercase; margin-right:6px; }
+</style></head>
+<body>
+<!-- tick icon used throughout -->
+<template id="tk"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#0D1B3A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></template>
+
+<!-- 1. COVER -->
+<section class="slide" id="s1">
+  <div class="tagrow"><span class="tag">GEO case study</span><span>Studocu · EdTech · 60M+ pages</span></div>
+  <div class="h1">Getting recommended more<br>often in AI search</div>
+  <div class="hero">
+    <div class="big dark"><b>+20%</b><span>share of visibility on<br>non-branded AI prompts</span></div>
+    <div class="bars card">
+      <div class="lbl">Share of visibility</div>
+      <div class="bar"><span class="k">Before</span><span class="v" style="width:300px"></span></div>
+      <div class="bar"><span class="k">After</span><span class="v after" style="width:360px"></span></div>
+      <div class="engines"><span class="pill">ChatGPT</span><span class="pill">Gemini</span><span class="pill">Perplexity</span><span class="pill">AI Overviews</span></div>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat card"><b>5</b><span>markets</span></div>
+    <div class="stat card"><b>6</b><span>AI models tracked</span></div>
+    <div class="stat card"><b>1,000s</b><span>of AI citations analysed</span></div>
+  </div>
+</section>
+
+<!-- 2. APPROACH -->
+<section class="slide" id="s2">
+  <div class="tagrow"><span class="tag">How I did it</span><span>A GEO playbook built on 3 questions</span></div>
+  <div class="rows">
+    <div class="row card">
+      <div class="q"><i>1 · RETRIEVAL</i><b>Can AI read<br>our pages?</b></div>
+      <ul>
+        <li data-t>Checked AI bot access and server-side rendering</li>
+        <li data-t>Worked with Product to add clear answers up top, structured content and FAQs to new pages</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>2 · CITATION</i><b>Does AI<br>cite us?</b></div>
+      <ul>
+        <li data-t>Built a prompt library for 5 markets and tracked it across 6 AI models</li>
+        <li data-t>Analysed thousands of AI citations with a Claude MCP agent to find the sources AI trusts</li>
+        <li data-t>Created and updated content where the gaps were</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>3 · TRUST</i><b>Does AI describe<br>us correctly?</b></div>
+      <ul>
+        <li data-t>Fixed outdated and wrong brand info at the source</li>
+        <li data-t>Briefed an agency to place content on Medium, Quora, YouTube, Reddit and comparison articles</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. RESULTS + DELIVERABLES -->
+<section class="slide" id="s3">
+  <div class="tagrow"><span class="tag">Impact</span><span>What changed and what I delivered</span></div>
+  <div class="two">
+    <div class="res dark">
+      <h3>Results</h3>
+      <div class="it"><b>+20%</b><span>share of visibility on non-branded prompts</span></div>
+      <div class="it"><b>Fixed</b><span>brand objections in AI answers</span></div>
+      <div class="it"><b>Own content</b><span>replaced most third-party sources AI was citing</span></div>
+    </div>
+    <div class="del card">
+      <h3>What I delivered</h3>
+      <ul>
+        <li data-t>GEO playbook: Retrieval, Citation, Trust</li>
+        <li data-t>Prompt library for 5 markets</li>
+        <li data-t>AI visibility tracking, linked to conversions</li>
+        <li data-t>Citation source analysis</li>
+        <li data-t>Content and off-site placement briefs</li>
+        <li data-t>Regular GEO performance reviews</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tools"><span class="t">Tools</span><span class="pill">Promptwatch</span><span class="pill">Mixpanel</span><span class="pill">Claude Code (MCP)</span><span class="pill">Search Console</span></div>
+</section>
+
+<script>
+  const tk = document.getElementById('tk').content;
+  document.querySelectorAll('[data-t]').forEach(li => li.prepend(tk.cloneNode(true)));
+</script>
+</body></html>
