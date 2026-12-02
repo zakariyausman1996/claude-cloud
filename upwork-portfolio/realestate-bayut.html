@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>.rows .row:nth-child(1){flex:1.35} .rows .row:nth-child(2){flex:1}
+  .mets{justify-content:space-evenly} .mets .met b{font-size:84px; width:210px} .mets .met span{font-size:34px} .mets .met small{font-size:25px}
+  .met + .met{padding-top:34px}</style></head>
+<body>
+<template id="tk"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#0D1B3A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></template>
+
+<!-- 1. COVER -->
+<section class="slide" id="s1">
+  <div class="tagrow"><span class="tag">SEO case study</span><span>Bayut &amp; dubizzle · Real estate · 500K+ pages</span></div>
+  <div class="h1">More leads from Google<br>for a property portal</div>
+  <div class="hero">
+    <div class="big dark"><b>+8%</b><span>organic traffic share</span></div>
+    <div class="mets card">
+      <div class="met"><b>+8%</b><span>session-to-lead rate<small>visitors who send a lead</small></span></div>
+      <div class="met"><b>+5%</b><span>organic lead share<small>year over year, high-value projects</small></span></div>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat card"><b>500K+</b><span>pages</span></div>
+    <div class="stat card"><b>2</b><span>brands</span></div>
+    <div class="stat card"><b>5</b><span>team members led</span></div>
+  </div>
+</section>
+
+<!-- 2. APPROACH -->
+<section class="slide" id="s2">
+  <div class="tagrow"><span class="tag">How I did it</span><span>3 levers for more organic leads</span></div>
+  <div class="rows">
+    <div class="row card">
+      <div class="q"><i>1 · PROGRAMMATIC</i><b>A page for<br>every search</b></div>
+      <ul>
+        <li data-t>Owned the long-tail page system for filtered property searches, end to end</li>
+        <li data-t>Did the keyword research, decided which pages to create and index, and set the internal linking</li>
+        <li data-t>Wrote the developer tickets and shipped with the Product team</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>2 · TECHNICAL SEO</i><b>A clean site<br>for Google</b></div>
+      <ul>
+        <li data-t>Set the rules for URL structure, faceted navigation and pagination</li>
+        <li data-t>Set hreflang across regions and cleaned up indexation</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>3 · CONVERSION</i><b>Turn visits<br>into leads</b></div>
+      <ul>
+        <li data-t>Improved click-through rate from Google results</li>
+        <li data-t>Ran user studies in Quantum Metric and A/B tests in Google Optimize</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. IMPACT -->
+<section class="slide" id="s3">
+  <div class="tagrow"><span class="tag">Impact</span><span>What changed and what I delivered</span></div>
+  <div class="two">
+    <div class="res dark">
+      <h3>Results</h3>
+      <div class="it"><b>+8%</b><span>organic traffic share</span></div>
+      <div class="it"><b>+8%</b><span>session-to-lead rate</span></div>
+      <div class="it"><b>+5%</b><span>organic lead share year over year, for high-value projects</span></div>
+    </div>
+    <div class="del card">
+      <h3>What I delivered</h3>
+      <ul>
+        <li data-t>SEO roadmap for 2024, built with the Product team</li>
+        <li data-t>Programmatic long-tail page system</li>
+        <li data-t>URL, faceted navigation and hreflang rules</li>
+        <li data-t>Automated ranking reports through Google core updates</li>
+        <li data-t>User studies and A/B tests</li>
+        <li data-t>Led a team of 5 and managed the agency and SEO budget</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tools"><span class="t">Tools</span><span class="pill">Looker Studio</span><span class="pill">Quantum Metric</span><span class="pill">Google Optimize</span><span class="pill">ClickUp</span></div>
+</section>
+
+<script>
+  const tk = document.getElementById('tk').content;
+  document.querySelectorAll('[data-t]').forEach(li => li.prepend(tk.cloneNode(true)));
+</script>
+</body></html>
