@@ -1,0 +1,97 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+  .mets .met b{width:200px}
+  .rows{gap:24px} .rows .row, .rows .row:nth-child(2){flex:1}
+  .row{grid-template-columns:400px 1fr}
+  .row .q{padding:22px 34px} .row .q b{font-size:40px}
+  .row ul{padding:18px 34px; gap:10px} .row li{font-size:29px}
+  #s3 .del ul{gap:40px}
+</style></head>
+<body>
+<template id="tk"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#0D1B3A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></template>
+
+<!-- 1. COVER -->
+<section class="slide" id="s1">
+  <div class="tagrow"><span class="tag">AI for SEO</span><span>Studocu · EdTech · 60M+ pages</span></div>
+  <div class="h1">Using AI to win more<br>clicks from Google</div>
+  <div class="hero">
+    <div class="big sm dark"><b>+15%</b><span>clicks from AI-written<br>titles, A/B tested</span></div>
+    <div class="mets card">
+      <div class="met"><b>+10%</b><span>clicks<small>AI summaries, A/B tested</small></span></div>
+      <div class="met"><b>+8%</b><span>clicks<small>richer course pages</small></span></div>
+      <div class="met"><b>+15%</b><span>first-time users<small>translated content, new markets</small></span></div>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat card"><b>60M+</b><span>pages</span></div>
+    <div class="stat card"><b>4</b><span>AI and automation projects</span></div>
+    <div class="stat card"><b>A/B</b><span>tested, with guardrails</span></div>
+  </div>
+</section>
+
+<!-- 2. APPROACH -->
+<section class="slide" id="s2">
+  <div class="tagrow"><span class="tag">How I did it</span><span>4 AI and automation projects</span></div>
+  <div class="rows">
+    <div class="row card">
+      <div class="q"><i>1 · AI TITLES</i><b>Clear titles for<br>every document</b></div>
+      <ul>
+        <li data-t>Replaced messy user-written titles with AI titles taken from the document itself</li>
+        <li data-t>Improved the AI prompt using user feedback, while protecting internal search conversions</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>2 · AI SUMMARIES</i><b>Summaries<br>Google can read</b></div>
+      <ul>
+        <li data-t>Added AI summaries to document pages, server-side rendered and above the fold</li>
+        <li data-t>Shipped with Product and Engineering as an A/B test</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>3 · PYTHON SCRAPER</i><b>Richer<br>course pages</b></div>
+      <ul>
+        <li data-t>Built a Python scraper that adds a description, key topics and learning outcomes to course pages</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>4 · TRANSLATION</i><b>Content for<br>new markets</b></div>
+      <ul>
+        <li data-t>Translated user-uploaded documents with the Doclingo API</li>
+        <li data-t>Published them through Kestra pipelines, including older course documents</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. IMPACT -->
+<section class="slide" id="s3">
+  <div class="tagrow"><span class="tag">Impact</span><span>What changed and what I delivered</span></div>
+  <div class="two">
+    <div class="res dark grid">
+      <h3>Results</h3>
+      <div class="it"><b>+15%</b><span>clicks from AI titles</span></div>
+      <div class="it"><b>+10%</b><span>clicks from AI summaries</span></div>
+      <div class="it"><b>+8%</b><span>clicks on richer course pages</span></div>
+      <div class="it"><b>+15%</b><span>first-time users in new markets</span></div>
+    </div>
+    <div class="del card">
+      <h3>What I delivered</h3>
+      <ul>
+        <li data-t>AI title system, with prompt improvements from user feedback</li>
+        <li data-t>AI summaries, server-side rendered</li>
+        <li data-t>Python scraper for course pages</li>
+        <li data-t>Translation and publishing pipeline</li>
+        <li data-t>A/B tests with guardrail metrics</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tools"><span class="t">Tools</span><span class="pill">Python</span><span class="pill">Doclingo API</span><span class="pill">Kestra</span></div>
+</section>
+
+<script>
+  const tk = document.getElementById('tk').content;
+  document.querySelectorAll('[data-t]').forEach(li => li.prepend(tk.cloneNode(true)));
+</script>
+</body></html>
