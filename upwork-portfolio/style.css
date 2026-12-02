@@ -74,7 +74,7 @@
   /* 2x2 results */
   .res.grid { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr 1fr; column-gap:34px; row-gap:20px; }
   .res.grid h3 { grid-column:1 / -1; }
-  .res.grid .it { align-self:center; }
+  .res.grid .it { align-self:center; min-height:176px; }  /* equal boxes keep numbers lined up when labels wrap differently */
   .res.grid .it b { font-size:84px; }
   .res.grid .it span { font-size:30px; }
 

@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+<style>
+  .rows .row:nth-child(2){flex:1.3}
+  .mets .met b{width:236px}
+  .stats.two-up{grid-template-columns:repeat(2,1fr)}
+  .res.grid .it b{font-size:74px; letter-spacing:-2px}
+</style></head>
+<body>
+<template id="tk"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#0D1B3A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></template>
+
+<!-- 1. COVER -->
+<section class="slide" id="s1">
+  <div class="tagrow"><span class="tag">SEO case study</span><span>PakWheels · Cars · Pakistan</span></div>
+  <div class="h1">More traffic from Google<br>for a car marketplace</div>
+  <div class="hero">
+    <div class="big sm dark"><b>+35%</b><span>organic sessions<br>in 10 months</span></div>
+    <div class="mets card">
+      <div class="met"><b>+27.9%</b><span>keywords ranking #1<small>vs the 6 months before</small></span></div>
+      <div class="met"><b>+2.4</b><span>places higher<small>average Google position</small></span></div>
+      <div class="met"><b>+15%</b><span>featured snippets<small>and rich results</small></span></div>
+    </div>
+  </div>
+  <div class="stats two-up">
+    <div class="stat card"><b>2,000+</b><span>new keywords researched</span></div>
+    <div class="stat card"><b>+12.7%</b><span>organic app installs</span></div>
+  </div>
+</section>
+
+<!-- 2. APPROACH -->
+<section class="slide" id="s2">
+  <div class="tagrow"><span class="tag">How I did it</span><span>3 levers for more organic traffic</span></div>
+  <div class="rows">
+    <div class="row card">
+      <div class="q"><i>1 · CONTENT</i><b>Pages people<br>search for</b></div>
+      <ul>
+        <li data-t>Researched 2,000+ new keywords and suggested trending blog topics</li>
+        <li data-t>Updated page content, titles and meta descriptions</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>2 · TECHNICAL</i><b>A site Google<br>understands</b></div>
+      <ul>
+        <li data-t>Added schema markup across site sections, following Google's guidelines</li>
+        <li data-t>Improved internal linking, page experience and images</li>
+        <li data-t>Sent crawl and indexing issues from Search Console to the tech team</li>
+      </ul>
+    </div>
+    <div class="row card">
+      <div class="q"><i>3 · APP + VIDEO</i><b>Beyond web<br>search</b></div>
+      <ul>
+        <li data-t>Optimised app titles and store descriptions, and encouraged reviews</li>
+        <li data-t>Improved how videos show up in search</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3. IMPACT -->
+<section class="slide" id="s3">
+  <div class="tagrow"><span class="tag">Impact</span><span>What changed and what I delivered</span></div>
+  <div class="two">
+    <div class="res dark grid">
+      <h3>Results</h3>
+      <div class="it"><b>+35%</b><span>organic sessions in 10 months</span></div>
+      <div class="it"><b>+27.9%</b><span>keywords ranking #1 on Google</span></div>
+      <div class="it"><b>+15%</b><span>featured snippets and rich results</span></div>
+      <div class="it"><b>+12.7%</b><span>organic app installs</span></div>
+    </div>
+    <div class="del card">
+      <h3>What I delivered</h3>
+      <ul>
+        <li data-t>Keyword research: 2,000+ new keywords</li>
+        <li data-t>Content, title and meta updates</li>
+        <li data-t>Schema markup across site sections</li>
+        <li data-t>Internal linking improvements</li>
+        <li data-t>App store optimisation</li>
+        <li data-t>Monthly reports on rankings, traffic, backlinks and site health</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tools"><span class="t">Tools</span><span class="pill">Ahrefs</span><span class="pill">Semrush</span><span class="pill">Google Analytics</span><span class="pill">Search Console</span><span class="pill">AWR</span></div>
+</section>
+
+<script>
+  const tk = document.getElementById('tk').content;
+  document.querySelectorAll('[data-t]').forEach(li => li.prepend(tk.cloneNode(true)));
+</script>
+</body></html>
