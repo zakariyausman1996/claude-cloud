@@ -1,0 +1,424 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Upwork intro</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: Inter, sans-serif; color: #14161b; }
+  #bg { position: absolute; inset: 0; background-color: #eeebe5;
+    background-image: radial-gradient(rgba(20,22,27,.075) 1.4px, transparent 1.6px), radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.9), rgba(255,255,255,0) 60%);
+    background-size: 32px 32px, 100% 100%; }
+  #cam { position: absolute; overflow: hidden; background: #222; }
+  #frame { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #ov, #cap { position: absolute; inset: 0; }
+  .abs { position: absolute; }
+  .row { display: flex; align-items: center; }
+  .wcard { position: absolute; box-sizing: border-box; background: #fff; border-radius: 30px; box-shadow: 0 28px 60px -28px rgba(20,22,27,.42), 0 0 0 1px rgba(20,22,27,.06); }
+  .dcard { position: absolute; box-sizing: border-box; background: rgba(17,19,25,.9); color: #fff; border-radius: 28px; box-shadow: 0 26px 60px -26px rgba(0,0,0,.65); }
+  .muted { color: #6b7180; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .disp { font-family: 'Inter Display', Inter, sans-serif; }
+  .src { font-family: 'JetBrains Mono', monospace; font-size: 17px; color: #8b91a0; letter-spacing: .2px; }
+  .ic { display: flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
+  #capline { position: absolute; left: 160px; right: 160px; top: 962px; height: 96px; display: flex; justify-content: center; align-items: center;
+    font-family: 'Inter Display', Inter, sans-serif; font-weight: 800; font-size: 50px; letter-spacing: -.8px; white-space: nowrap; }
+  .w { position: relative; display: inline-block; padding: 2px 10px; }
+  .w .hb { position: absolute; inset: 6px 0; border-radius: 14px; transform-origin: left center; }
+  .w .tx { position: relative; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="cam"><img id="frame"></div>
+  <div id="ov"></div>
+  <div id="cap"><div id="capline"></div></div>
+</div>
+<script src="words_full.js"></script>
+<script src="edl_full.js"></script>
+<script>
+/* ================= helpers ================= */
+const W = window.WORDS, DUR = window.OUT_DUR;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const pr = (t, a, d) => clamp((t - a) / d);
+const eo = p => 1 - Math.pow(1 - p, 3);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const spring = (t, a, k = 9, w = 13) => { const x = t - a; return x <= 0 ? 0 : 1 - Math.exp(-k * x) * Math.cos(w * x); };
+const r2 = n => Math.round(n * 100) / 100;
+const K = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const WK = W.map(w => ({ ...w, k: K(w.w) }));
+const wt = (k, n = 0) => { let c = 0; for (const w of WK) if (w.k === k && c++ === n) return w.s; throw new Error('no word ' + k + ' #' + n); };
+const wa = (k, after) => { for (const w of WK) if (w.k === k && w.s >= after - 1e-6) return w.s; throw new Error('no word ' + k + ' after ' + after); };
+const we = (k, n = 0) => { let c = 0; for (const w of WK) if (w.k === k && c++ === n) return w.e; throw new Error('no word ' + k); };
+// visibility: spring in at a, fade out at b
+const vis = (t, a, b = 1e9, k = 9, w = 13) => spring(t, a, k, w) * (1 - pr(t, b, 0.28));
+const enter = (p, dy = 36, extra = '') => `opacity:${r2(clamp(p * 1.5))};transform:translateY(${r2((1 - eo(clamp(p))) * dy)}px) scale(${r2(0.93 + 0.07 * p)});${extra}`;
+const num = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+const BLUE = '#2f6bff', GREEN = '#17b26a', RED = '#f04438', YEL = '#ffd84d', INK = '#14161b', VIO = '#7a5cff', ORA = '#ff8a3d';
+
+const P = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', cross: '<path d="M6 6l12 12M18 6L6 18"/>',
+  sparkle: '<path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+  car: '<path d="M3 16v-3l2.2-5A2 2 0 0 1 7 7h10a2 2 0 0 1 1.8 1l2.2 5v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>',
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.6"/>',
+  plane: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', house: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  cap: '<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>', doc: '<path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  shield: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM8.5 12l2.5 2.5 4.5-5"/>',
+  shop: '<path d="M4 9l1.2-5h13.6L20 9M4 9v11h16V9M4 9h16M9.5 20v-6h5v6"/>',
+  building: '<path d="M4 21V3h10v18M14 8h6v13M7 7h3M7 11h3M7 15h3M17 12h1M17 16h1M2 21h20"/>',
+  clip: '<path d="M9 3h6v3H9zM7 5H5v16h14V5h-2M8.5 13l2.5 2.5 4.5-5"/>', cal: '<path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/>',
+  up: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  mega: '<path d="M3 10v4h4l7 4V6L7 10zM17 9a4 4 0 0 1 0 6"/>', flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3M7 15h10"/>',
+  phone: '<path d="M7 2h10v20H7zM11 18h2"/>', chart: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>', layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>', grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+};
+const ico = (n, c = '#fff', s = 26, sw = 2.3, fill = false) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${fill ? c : 'none'}" stroke="${fill ? 'none' : c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+const bubble = (n, bg, s = 56, c = '#fff') => `<div class="ic" style="width:${s}px;height:${s}px;background:${bg}">${ico(n, c, s * 0.5)}</div>`;
+
+/* ================= camera (video framing) ================= */
+const FULL = { x: 0, y: 0, w: 1920, h: 1080, r: 0, cx: 960, cy: 540, vh: 1080 };
+const CR = { x: 1140, y: 104, w: 700, h: 836, r: 40, cx: 1100, cy: 560, vh: 1000 };
+const CL = { ...CR, x: 80 };
+const PUN = f => ({ ...FULL, cx: 1100, cy: 530, vh: 1080 / f });
+const T_HI = wt('hi'), T_WORK = wt('work', 0), T_HERE = wt('here', 0), T_ILL = wt('ill', 0), T_SO2 = wt('so', 1), T_THANK = wt('thank');
+const CAM = [[0, FULL], [wt('chatgpt') + 0.25, CR], [T_HI - 0.25, PUN(1.1)], [T_WORK - 0.3, CL], [T_HERE - 0.3, CR], [T_ILL - 0.3, PUN(1.05)], [T_SO2 - 0.3, CL], [T_THANK - 0.35, PUN(1.0)]];
+const CUTS = (() => { let t = 0; const c = []; for (const [s, e] of window.KEEP.slice(0, -1)) { t += e - s; c.push(t); } return c; })();
+function camAt(t) {
+  let i = 0; for (let k = 0; k < CAM.length; k++) if (t >= CAM[k][0]) i = k;
+  const cur = CAM[i][1], prev = i ? CAM[i - 1][1] : cur, p = i ? eio(pr(t, CAM[i][0], 0.8)) : 1;
+  const c = {}; for (const key in cur) c[key] = lerp(prev[key], cur[key], p);
+  // jump-cut punch: alternate a small zoom at every trimmed pause
+  const parity = CUTS.filter(x => x <= t).length % 2;
+  if (parity) c.vh /= 1.06;
+  return c;
+}
+function placeCam(t) {
+  const c = camAt(t), cam = document.getElementById('cam'), img = document.getElementById('frame');
+  let vh = c.vh, vw = vh * c.w / c.h;
+  if (vw > 1920) { vw = 1920; vh = vw * c.h / c.w; }
+  if (vh > 1080) { vh = 1080; vw = vh * c.w / c.h; }
+  const cx = clamp(c.cx, vw / 2, 1920 - vw / 2), cy = clamp(c.cy, vh / 2, 1080 - vh / 2), s = c.h / vh;
+  cam.style.cssText = `left:${r2(c.x)}px;top:${r2(c.y)}px;width:${r2(c.w)}px;height:${r2(c.h)}px;border-radius:${r2(c.r)}px;` +
+    (c.r > 1 ? `box-shadow:0 40px 80px -30px rgba(20,22,27,.55),0 0 0 ${r2(clamp(c.r / 40) * 6)}px #fff;` : '');
+  img.style.transform = `translate(${r2(c.w / 2 - cx * s)}px,${r2(c.h / 2 - cy * s)}px) scale(${s.toFixed(4)})`;
+  return 1 - clamp((c.w - 700) / 1220); // 1 = card layout, 0 = full frame
+}
+function srcTime(t) { let acc = 0; for (const [s, e] of window.KEEP) { if (t < acc + (e - s)) return s + (t - acc); acc += e - s; } const l = window.KEEP[window.KEEP.length - 1]; return l[1]; }
+
+/* ================= captions ================= */
+const HL = new Set(['12', 'billion', 'buy', 'compare', 'recommend', 'competitors', 'zakariya', 'eight', 'customers', 'car', 'classified', 'travel', 'estate', 'education', '60', '30', '50', 'offer',
+  'audits', 'geo', 'aeo', 'technical', 'content', 'programmatic', 'international', 'link', 'digital', 'ab', 'aso', 'dashboards', 'plan', 'work', 'responsibility', 'small', 'big', 'longterm', 'onetime',
+  'upwork', 'goal', 'audit', 'quickest', 'recommends', 'search', 'thank', 'google', 'mode', 'challenges', 'tracking', 'endtoend', 'help', 'regions', 'stand']);
+const CH = (() => {
+  const out = []; let cur = [];
+  const flush = () => { if (cur.length) out.push(cur); cur = []; };
+  for (const w of WK) {
+    const len = cur.reduce((a, x) => a + x.w.length + 1, 0) + w.w.length;
+    if (cur.length >= 5 || len > 34) flush();
+    cur.push(w);
+    if (/[.?!,]$/.test(w.w) && cur.length >= 3) flush();
+    else if (/[.?!]$/.test(w.w)) flush();
+  }
+  flush();
+  return out.map((ws, i) => {
+    const hi = ws.findIndex(w => HL.has(w.k));
+    return { ws, hi, s: ws[0].s - 0.06 };
+  }).map((c, i, a) => ({ ...c, e: i + 1 < a.length ? Math.min(a[i + 1].s, c.ws[c.ws.length - 1].e + 0.7) : DUR + 1 }));
+})();
+function captions(t, L) {
+  const ch = CH.find(c => t >= c.s && t < c.e); if (!ch) return '';
+  const out = pr(t, ch.e - 0.1, 0.1);
+  const base = [Math.round(lerp(255, 20, L)), Math.round(lerp(255, 22, L)), Math.round(lerp(255, 27, L))];
+  const sh = 1 - L;
+  return ch.ws.map((w, i) => {
+    const p = eo(pr(t, w.s - 0.05, 0.16));
+    const spoken = t >= w.s - 0.03;
+    let st = `opacity:${r2(p * (1 - out))};filter:blur(${r2((1 - p) * 10)}px);transform:translateY(${r2((1 - p) * 14)}px);`;
+    let hb = '';
+    if (i === ch.hi) {
+      const m = eo(pr(t, w.s, 0.18));
+      hb = `<span class="hb" style="background:${YEL};transform:scaleX(${r2(m)})"></span>`;
+      st += `color:${m > .45 ? INK : `rgb(${base})`};`;
+    } else st += `color:rgba(${base},${spoken ? 1 : 0.55});`;
+    st += `text-shadow:0 3px 14px rgba(0,0,0,${r2(0.55 * sh)}),0 1px 3px rgba(0,0,0,${r2(0.6 * sh)});`;
+    return `<span class="w" style="${st}">${hb}<span class="tx">${w.w.replace(/</g, '')}</span></span>`;
+  }).join('');
+}
+
+/* ================= section 1: hook (graphics left, x 100..1060) ================= */
+function hook(t) {
+  let s = '';
+  const tMore = wt('more', 0), tSo = wt('so', 0);
+  // stat cards
+  const c1 = vis(t, wt('chatgpt') + 0.35, tMore - 0.25), c2 = vis(t, wt('over') - 0.05, tMore - 0.15);
+  if (c1 > 0.001) {
+    const v = 1.2 * eio(pr(t, wt('12') - 0.05, 0.9));
+    s += `<div class="wcard" style="left:110px;top:150px;width:900px;height:330px;padding:38px 44px;${enter(c1)}">
+      <div class="row" style="gap:16px;font-size:30px;font-weight:700">${bubble('chat', '#10a37f', 54)}ChatGPT</div>
+      <div class="row" style="align-items:baseline;gap:22px;margin-top:20px">
+        <div class="disp" style="font-weight:800;font-size:132px;letter-spacing:-5px;line-height:1">${v.toFixed(1)}B<span style="color:${BLUE}">+</span></div>
+        <div style="font-size:34px;font-weight:600;opacity:${r2(pr(t, wt('active', 0) - 0.1, 0.3))}">active users</div></div>
+      <div class="src" style="margin-top:24px">Source: OpenAI, 2026 (1.2B weekly active users)</div></div>`;
+  }
+  if (c2 > 0.001) {
+    const v = 1.0 * eio(pr(t, wt('billion', 1) - 0.25, 0.7));
+    s += `<div class="wcard" style="left:110px;top:510px;width:900px;height:330px;padding:38px 44px;${enter(c2)}">
+      <div class="row" style="gap:16px;font-size:30px;font-weight:700">${bubble('sparkle', BLUE, 54)}Google AI Mode</div>
+      <div class="row" style="align-items:baseline;gap:22px;margin-top:20px">
+        <div class="disp" style="font-weight:800;font-size:132px;letter-spacing:-5px;line-height:1">${v.toFixed(0)}B<span style="color:${BLUE}">+</span></div>
+        <div style="font-size:34px;font-weight:600;opacity:${r2(pr(t, wt('every', 0) - 0.1, 0.3))}">people every month</div></div>
+      <div class="src" style="margin-top:24px">Source: Google, May 2026</div></div>`;
+  }
+  // people asking AI
+  const bOn = vis(t, tMore - 0.05, tSo - 0.25);
+  if (bOn > 0.001) {
+    s += `<div class="abs disp" style="left:110px;top:150px;font-size:58px;font-weight:800;letter-spacing:-1.5px;${enter(bOn)}">People now ask AI…</div>`;
+    const qs = [['Which laptop should I buy?', wt('buy'), 'search'], ['Compare the top 3 CRM tools for me', wt('compare'), 'grid'], ['How do I fix a leaking tap?', wt('solve') - 0.05, 'wrench']];
+    qs.forEach(([q, a, ic], i) => {
+      const p = vis(t, a - 0.1, tSo - 0.25);
+      if (p <= 0.001) return;
+      s += `<div class="abs row" style="left:${110 + i * 40}px;top:${265 + i * 150}px;gap:18px;${enter(p, 30)}">
+        ${bubble(ic, '#fff', 64, INK)}
+        <div style="background:${INK};color:#fff;font-size:36px;font-weight:600;padding:24px 34px;border-radius:30px 30px 30px 8px;box-shadow:0 20px 40px -20px rgba(0,0,0,.5)">${q}</div></div>`;
+    });
+    const st = vis(t, wt('challenges') - 0.1, tSo - 0.25);
+    if (st > 0.001) s += `<div class="wcard row" style="left:110px;top:745px;width:900px;height:110px;padding:0 34px;gap:22px;${enter(st)}">
+      ${bubble('up', GREEN, 56)}<div><div style="font-size:28px;font-weight:700">Shopping chats on ChatGPT: 13.9% → 19.2% in 1 year</div>
+      <div class="src" style="margin-top:6px">Source: Profound, 7.5M US chats, June 2025 to June 2026</div></div></div>`;
+  }
+  // does AI recommend you?
+  const aOn = vis(t, tSo - 0.05, T_HI - 0.2);
+  if (aOn > 0.001) {
+    const tRec = wt('recommend', 0), tComp = wt('competitors');
+    s += `<div class="abs row" style="left:110px;top:150px;gap:18px;${enter(aOn)}">${bubble('search', '#fff', 64, INK)}
+      <div style="background:${INK};color:#fff;font-size:36px;font-weight:600;padding:22px 32px;border-radius:30px 30px 30px 8px">Which company should I choose?</div></div>`;
+    const cp = vis(t, wt('customer') + 0.1, T_HI - 0.2);
+    const pulse = pr(t, tRec - 0.05, 0.2), lost = pr(t, tComp, 0.18);
+    const slotCol = lost > .5 ? RED : BLUE;
+    const rows = [['Competitor A', 0], ['Competitor B', 0.12]].map(([n, d], i) => {
+      const p = spring(t, wt('asks') + d, 10, 14);
+      return `<div class="row" style="gap:20px;height:96px;padding:0 26px;border-radius:22px;background:#f4f5f8;margin-top:14px;${enter(p, 20)}">
+        <div class="mono" style="font-size:28px;font-weight:700;color:#8b91a0">${i + 1}</div><div style="font-size:34px;font-weight:700;flex:1">${n}</div>
+        <div style="font-size:24px;font-weight:700;color:${GREEN}">Recommended</div></div>`;
+    }).join('');
+    const sp = spring(t, wt('choose') - 0.1, 10, 14), shake = lost > 0 ? Math.sin((t - tComp) * 46) * 10 * Math.exp(-(t - tComp) * 5) : 0;
+    const slot = `<div class="row" style="gap:20px;height:96px;padding:0 26px;border-radius:22px;margin-top:14px;border:4px dashed ${pulse > 0 ? slotCol : '#c5cad4'};
+      background:${lost > .5 ? '#fff1f0' : pulse > 0 ? '#eef3ff' : '#fff'};transform:translateX(${r2(shake)}px);${enter(sp, 20)}">
+      <div class="mono" style="font-size:28px;font-weight:700;color:#8b91a0">3</div>
+      <div style="font-size:34px;font-weight:800;flex:1;color:${lost > .5 ? RED : pulse > 0 ? BLUE : '#9aa3b5'}">${lost > .5 ? 'Competitor C' : pulse > 0 ? 'You?' : '?'}</div>
+      ${lost > .5 ? `<div class="row" style="gap:8px;background:${RED};color:#fff;font-size:24px;font-weight:700;border-radius:16px;padding:8px 16px 8px 10px">${ico('cross', '#fff', 22, 3.2)}You're not here</div>` : ''}</div>`;
+    s += `<div class="wcard" style="left:110px;top:300px;width:900px;padding:34px 36px;${enter(cp)}">
+      <div class="row" style="gap:14px;font-size:28px;font-weight:700">${ico('sparkle', BLUE, 34, 0, true)}AI answer</div>${rows}${slot}</div>`;
+  }
+  return s;
+}
+
+/* ================= section 2: intro (full frame) ================= */
+function intro(t) {
+  let s = '';
+  const end = T_WORK - 0.3;
+  const n = vis(t, T_HI + 0.15, end, 8, 11);
+  if (n > 0.001) s += `<div class="dcard row" style="left:90px;top:770px;padding:20px 40px 20px 20px;gap:22px;border-radius:999px;${enter(n, 30)}">
+      <div class="ic disp" style="width:92px;height:92px;background:linear-gradient(135deg,${BLUE},${VIO});font-size:36px;font-weight:800">ZU</div>
+      <div><div class="disp" style="font-size:46px;font-weight:800;letter-spacing:-.6px">Zakariya Usman</div>
+      <div style="font-size:27px;color:#b4bac7;font-weight:500;margin-top:2px">SEO/GEO Manager</div></div></div>`;
+  const y8 = vis(t, wt('eight') - 0.05, end, 8, 12);
+  if (y8 > 0.001) s += `<div class="dcard" style="left:110px;top:130px;width:470px;padding:34px 40px;${enter(y8)}">
+      <div class="disp" style="font-size:150px;font-weight:800;letter-spacing:-6px;line-height:.95">8<span style="color:${YEL}">+</span></div>
+      <div style="font-size:34px;font-weight:700;margin-top:10px">years in SEO</div>
+      <div style="font-size:24px;color:#b4bac7;margin-top:6px">Real industry experience</div></div>`;
+  const h = vis(t, wt('help', 0) - 0.05, end);
+  if (h > 0.001) {
+    const g = spring(t, wt('google', 1) - 0.08, 10, 14), a = spring(t, wa('ai', wt('google', 1)) - 0.08, 10, 14);
+    const line = eio(pr(t, wt('customers', 0) - 0.1, 0.9));
+    s += `<div class="dcard" style="left:1350px;top:120px;width:500px;padding:32px 34px;${enter(h)}">
+      <div style="font-size:30px;font-weight:700">More customers from</div>
+      <svg width="432" height="130" viewBox="0 0 432 130" style="margin-top:16px;display:block">
+        <path d="M4 120 C 90 112, 150 96, 210 74 S 330 30, 420 10" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="8" stroke-linecap="round"/>
+        <path d="M4 120 C 90 112, 150 96, 210 74 S 330 30, 420 10" fill="none" stroke="${GREEN}" stroke-width="8" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${r2(1 - line)}"/></svg>
+      <div class="row" style="gap:14px;margin-top:18px">
+        <div class="row" style="gap:10px;background:#fff;color:${INK};font-size:30px;font-weight:800;border-radius:999px;padding:12px 24px 12px 12px;${enter(g, 16)}">${bubble('search', BLUE, 44)}Google</div>
+        <div class="row" style="gap:10px;background:#fff;color:${INK};font-size:30px;font-weight:800;border-radius:999px;padding:12px 24px 12px 12px;${enter(a, 16)}">${bubble('sparkle', VIO, 44)}AI search</div></div></div>`;
+  }
+  return s;
+}
+
+/* ================= section 3: experience (graphics right, x 860..1820) ================= */
+const IND = [['car', 'Cars', 'PakWheels · CarSwitch', ORA], ['classified', 'Classifieds', 'dubizzle', VIO], ['travel', 'Travel', 'Almosafer · Lumi', BLUE], ['real', 'Real estate', 'Bayut', GREEN], ['education', 'Education', 'Studocu', '#e5484d']];
+const IND_IC = { car: 'car', classified: 'tag', travel: 'plane', real: 'house', education: 'cap' };
+function experience(t) {
+  let s = '';
+  const tRight = wt('right', 0), end = T_HERE - 0.3;
+  const ti = vis(t, wt('companies') - 0.2, tRight - 0.25);
+  if (ti > 0.001) s += `<div class="abs disp" style="left:860px;top:120px;width:960px;font-size:62px;font-weight:800;letter-spacing:-1.6px;${enter(ti)}">Big brands. <span style="color:${BLUE}">5 industries.</span></div>`;
+  IND.forEach(([k, name, brands, col], i) => {
+    const p = vis(t, wt(k) - 0.08, tRight - 0.25 + i * 0.03, 10, 14);
+    if (p <= 0.001) return;
+    const x = i < 3 ? 860 + i * 330 : 1025 + (i - 3) * 330, y = i < 3 ? 250 : 545;
+    s += `<div class="wcard" style="left:${x}px;top:${y}px;width:300px;height:265px;padding:30px;${enter(p)}">
+      ${bubble(IND_IC[k], col, 72)}
+      <div class="disp" style="font-size:36px;font-weight:800;margin-top:22px;letter-spacing:-.5px">${name}</div>
+      <div style="font-size:23px;font-weight:600;color:#6b7180;margin-top:8px">${brands}</div></div>`;
+  });
+  const r = vis(t, tRight - 0.05, end);
+  if (r > 0.001) {
+    s += `<div class="abs" style="left:860px;top:120px;width:960px;${enter(r)}">
+      <div class="row" style="gap:12px;font-size:26px;font-weight:700;color:${GREEN}"><span style="width:14px;height:14px;border-radius:50%;background:${GREEN};opacity:${r2(0.5 + 0.5 * Math.abs(Math.sin(t * 4)))}"></span>RIGHT NOW</div>
+      <div class="disp" style="font-size:58px;font-weight:800;letter-spacing:-1.5px;margin-top:10px">I manage SEO + AI search for</div></div>`;
+    const stats = [['60', 60, 'M+', 'pages', 'layers', BLUE], ['30', 30, 'M', 'monthly active users', 'heart', VIO], ['50', 50, '+', 'regions', 'globe', GREEN]];
+    stats.forEach(([k, v, suf, lab, ic, col], i) => {
+      const a = wt(k) - 0.1, p = vis(t, a, end, 10, 13);
+      if (p <= 0.001) return;
+      const n = Math.round(v * eio(pr(t, a, 0.7)));
+      s += `<div class="wcard" style="left:${860 + i * 330}px;top:330px;width:300px;height:330px;padding:32px;${enter(p)}">
+        ${bubble(ic, col, 64)}
+        <div class="disp" style="font-size:104px;font-weight:800;letter-spacing:-4px;line-height:1;margin-top:26px">${n}<span style="color:${col}">${suf}</span></div>
+        <div style="font-size:27px;font-weight:700;margin-top:12px">${lab}</div></div>`;
+    });
+  }
+  return s;
+}
+
+/* ================= section 4: services (graphics left, x 100..1060) ================= */
+function services(t) {
+  let s = '';
+  const end = T_ILL - 0.3, t0 = T_HERE;
+  const ti = vis(t, t0 - 0.05, end);
+  if (ti <= 0.001) return '';
+  s += `<div class="abs" style="left:100px;top:96px;width:960px;${enter(ti)}">
+    <div class="disp" style="font-size:70px;font-weight:800;letter-spacing:-2px">What I offer</div>
+    <div style="font-size:28px;font-weight:600;color:#6b7180;margin-top:4px;opacity:${r2(pr(t, wt('based') - 0.1, 0.3))}">Based on 8+ years of industry experience</div></div>`;
+  const a = x => wa(x, t0);
+  const items = [
+    ['SEO audits', 'Full health check of your site', 'doc', BLUE, a('audits') - 0.3],
+    ['AI search strategy', 'GEO + AEO', 'sparkle', VIO, a('strategy') - 0.35],
+    ['AI citation tracking', 'See where AI mentions you', 'target', VIO, a('citation') - 0.3],
+    ['Technical SEO', 'Large and small websites', 'wrench', BLUE, a('technical') - 0.05],
+    ['Content SEO', 'Pages that answer real questions', 'pen', GREEN, a('content') - 0.05],
+    ['Programmatic SEO', 'Pages at scale', 'grid', ORA, a('programmatic') - 0.05],
+    ['International SEO', 'Many languages and regions', 'globe', BLUE, a('international') - 0.05],
+    ['Link building', 'Quality backlinks', 'link', GREEN, a('link') - 0.05],
+    ['Digital PR', 'Get featured on big sites', 'mega', ORA, a('digital') - 0.05],
+    ['A/B testing', 'Every change backed by data', 'flask', VIO, a('ab') - 0.05],
+    ['ASO', 'App Store Optimization', 'phone', BLUE, a('aso') - 0.05],
+    ['SEO reporting dashboards', 'Automated, always up to date', 'chart', GREEN, a('reporting') - 0.3],
+  ];
+  items.forEach(([name, sub, ic, col, at], i) => {
+    const p = vis(t, at, end, 10, 14);
+    if (p <= 0.001) return;
+    const col2 = i >= 6, x = col2 ? 590 : 100, y = 262 + (i % 6) * 112;
+    const fresh = 1 - pr(t, at + 0.6, 0.5);
+    let extra = '';
+    if (i === 1) {
+      const g = spring(t, wa('geo', t0) - 0.05, 10, 14), e = spring(t, wa('aeo', t0) - 0.05, 10, 14);
+      extra = `<div class="row" style="gap:8px;margin-left:auto">${['GEO', 'AEO'].map((x, k) => `<span class="mono" style="font-size:18px;font-weight:700;background:${VIO};color:#fff;border-radius:10px;padding:5px 10px;${enter(k ? e : g, 10)}">${x}</span>`).join('')}</div>`;
+    }
+    s += `<div class="wcard row" style="left:${x}px;top:${y}px;width:470px;height:96px;padding:0 20px;gap:16px;border-radius:22px;
+      box-shadow:0 20px 44px -26px rgba(20,22,27,.45),0 0 0 ${r2(1 + 2.5 * fresh)}px ${fresh > 0.05 ? col : 'rgba(20,22,27,.06)'};${enter(p, 24)}">
+      <div class="ic" style="width:54px;height:54px;background:${col}">${ico(ic, '#fff', 27)}</div>
+      <div style="min-width:0"><div style="font-size:26px;font-weight:800;letter-spacing:-.3px;white-space:nowrap">${name}</div>
+      <div style="font-size:19px;font-weight:500;color:#6b7180;margin-top:2px;white-space:nowrap">${sub}</div></div>${extra}</div>`;
+  });
+  return s;
+}
+
+/* ================= section 5: how I work (full frame, graphics left x 80..850) ================= */
+function howIWork(t) {
+  let s = '';
+  const tWh = wt('whether', 0), end = T_SO2 - 0.3;
+  const steps = [['Plan', 'I make the plan', 'target', BLUE, wt('plan', 0) - 0.15], ['Work', 'I do the work', 'wrench', VIO, wt('work', 1) - 0.15], ['Results', 'I take full responsibility', 'shield', GREEN, wt('responsibility') - 0.25]];
+  const out = tWh - 0.25;
+  steps.forEach(([h, sub, ic, col, at], i) => {
+    const p = vis(t, at, out, 10, 13);
+    if (p <= 0.001) return;
+    if (i) { const l = eio(pr(t, at - 0.15, 0.3)) * (1 - pr(t, out, 0.28)); s += `<div class="abs" style="left:146px;top:${120 + i * 168 - 40}px;width:6px;height:${r2(40 * l)}px;background:rgba(255,255,255,.85);border-radius:3px"></div>`; }
+    s += `<div class="dcard row" style="left:90px;top:${120 + i * 168}px;width:660px;height:128px;padding:0 28px;gap:24px;${enter(p, 24)}">
+      ${bubble(ic, col, 70)}<div><div class="mono" style="font-size:20px;font-weight:700;color:#b4bac7;letter-spacing:2px">STEP ${i + 1}</div>
+      <div style="font-size:36px;font-weight:800;margin-top:2px">${sub}</div></div></div>`;
+  });
+  const e2e = vis(t, wt('endtoend') - 0.1, out, 10, 13);
+  if (e2e > 0.001) s += `<div class="abs row" style="left:90px;top:640px;gap:14px;${enter(e2e, 20)}">
+      <div class="row" style="gap:12px;background:${YEL};color:${INK};font-size:32px;font-weight:800;border-radius:999px;padding:14px 30px 14px 16px">${bubble('check', INK, 46)}End to end</div>
+      <div class="row" style="gap:12px;background:rgba(17,19,25,.9);color:#fff;font-size:30px;font-weight:700;border-radius:999px;padding:16px 28px;opacity:${r2(pr(t, wt('idea', 0) - 0.1, 0.3))}">Idea <span style="color:${YEL}">→</span> ${t > wt('life') - 0.1 ? 'Live' : '…'}</div></div>`;
+  // who I work with
+  const pairs = [[['Small business', 'shop', wt('small') - 0.08], ['Big website', 'building', wt('big', 1) - 0.08]], [['Long-term plan', 'cal', wt('longterm') - 0.08], ['One-time audit', 'clip', wt('onetime') - 0.08]]];
+  pairs.forEach((pair, r) => pair.forEach(([lab, ic, at], c) => {
+    const p = vis(t, at, end, 10, 14);
+    if (p <= 0.001) return;
+    s += `<div class="dcard row" style="left:${90 + c * 395}px;top:${130 + r * 170}px;width:365px;height:136px;padding:0 24px;gap:18px;${enter(p, 24)}">
+      ${bubble(ic, c ? VIO : BLUE, 62)}<div style="font-size:31px;font-weight:800;line-height:1.15">${lab}</div></div>`;
+    if (c === 1) { const o = spring(t, at + 0.05, 10, 14) * (1 - pr(t, end, 0.28)); s += `<div class="abs ic mono" style="left:${90 + 365 - 2}px;top:${130 + r * 170 + 46}px;width:44px;height:44px;background:#fff;color:${INK};font-size:20px;font-weight:800;opacity:${r2(clamp(o))};transform:scale(${r2(clamp(o))})">or</div>`; }
+  }));
+  const help = vis(t, wt('im') - 0.05, end, 9, 12);
+  if (help > 0.001) s += `<div class="abs row" style="left:90px;top:490px;gap:14px;background:${GREEN};color:#fff;font-size:36px;font-weight:800;border-radius:999px;padding:18px 38px 18px 18px;box-shadow:0 24px 50px -22px rgba(0,0,0,.6);${enter(help, 24)}">${bubble('heart', '#fff', 56, GREEN)}I'm here to help you</div>`;
+  return s;
+}
+
+/* ================= section 6: call to action (graphics right, x 860..1820) ================= */
+function cta(t) {
+  let s = '';
+  const t0 = T_SO2, tLets = wt('lets'), endCards = tLets - 0.25;
+  const m = vis(t, t0, endCards);
+  if (m > 0.001) {
+    const tw0 = wa('website', t0) - 0.1, tw1 = wa('goal', t0) + 0.2;
+    const msg = 'Hi Zakariya! Here is my website and my goal.';
+    const n = Math.floor(clamp((t - tw0) / (tw1 - tw0)) * msg.length), sent = t > tw1 + 0.1;
+    s += `<div class="wcard" style="left:860px;top:110px;width:960px;padding:30px 34px;${enter(m)}">
+      <div class="row" style="gap:14px;font-size:28px;font-weight:700">${bubble('chat', '#14a800', 52)}Message me on Upwork</div>
+      <div class="row" style="gap:16px;margin-top:22px;border:2px solid #e3e6ec;border-radius:22px;height:96px;padding:0 14px 0 26px">
+        <div style="flex:1;font-size:30px;font-weight:500;white-space:nowrap;overflow:hidden;color:${INK}">${msg.slice(0, n)}<span style="display:inline-block;width:3px;height:34px;background:${BLUE};vertical-align:-6px;margin-left:2px;opacity:${Math.floor(t * 2.5) % 2 === 0 || (n > 0 && n < msg.length) ? 1 : 0}"></span></div>
+        <div class="ic" style="width:66px;height:66px;background:${sent ? '#14a800' : '#d5d9e1'}">${ico('send', '#fff', 30, 3)}</div></div>
+      <div class="row" style="gap:12px;margin-top:16px">${[['yourwebsite.com', wa('website', t0)], ['Your goal', wa('goal', t0)]].map(([x, at]) => `<span class="row" style="gap:8px;background:#f1f3f7;border-radius:999px;padding:10px 20px;font-size:24px;font-weight:700;color:#3a404c;${enter(spring(t, at - 0.05, 10, 14), 10)}">${x}</span>`).join('')}</div></div>`;
+    const au = vis(t, wa('full', t0) - 0.1, endCards);
+    if (au > 0.001) {
+      const rows = [['Where you stand now', wa('stand', t0) - 0.15, 'target'], ['Your quickest wins', wa('quickest', t0) - 0.15, 'bolt'], ['Does AI recommend you?', wa('whether', t0) - 0.05, 'sparkle']];
+      s += `<div class="wcard" style="left:860px;top:430px;width:960px;padding:30px 34px;${enter(au)}">
+        <div class="row" style="gap:14px;font-size:30px;font-weight:800">${bubble('doc', BLUE, 52)}Your full audit</div>
+        ${rows.map(([lab, at, ic], i) => {
+          const p = spring(t, at, 10, 14), done = pr(t, at + 0.25, 0.2);
+          const engines = i === 2 ? `<div class="row" style="gap:8px;margin-left:auto">${['ChatGPT', 'Gemini', 'Perplexity', 'AI Overviews'].map((e, k) => `<span style="font-size:18px;font-weight:700;background:#f1f3f7;border-radius:10px;padding:6px 10px;${enter(spring(t, wa('recommends', t0) - 0.2 + k * 0.1, 10, 14), 10)}">${e}</span>`).join('')}</div>` : '';
+          return `<div class="row" style="gap:18px;height:88px;padding:0 22px;border-radius:20px;background:#f6f7f9;margin-top:14px;opacity:${r2(0.3 + 0.7 * clamp(p * 1.5))};transform:translateY(${r2((1 - eo(clamp(p))) * 10)}px)">
+            <div class="ic" style="width:46px;height:46px;background:${done > .5 ? GREEN : '#d5d9e1'}">${ico('check', '#fff', 24, 3.2)}</div>
+            <div style="font-size:30px;font-weight:700">${lab}</div>${engines}</div>`;
+        }).join('')}</div>`;
+    }
+  }
+  const fin = vis(t, tLets - 0.1, T_THANK - 0.3);
+  if (fin > 0.001) {
+    const line = eio(pr(t, tLets + 0.2, 1.4));
+    s += `<div class="abs" style="left:860px;top:150px;width:960px;${enter(fin)}">
+      <div class="disp" style="font-size:72px;font-weight:800;letter-spacing:-2px;line-height:1.05">More customers from<br><span style="color:${BLUE}">Google</span> + <span style="color:${VIO}">AI search</span></div>
+      <svg width="900" height="330" viewBox="0 0 900 330" style="margin-top:30px;display:block">
+        <path d="M10 300 C 200 290, 330 250, 470 190 S 720 60, 880 20" fill="none" stroke="rgba(20,22,27,.08)" stroke-width="14" stroke-linecap="round"/>
+        <path d="M10 300 C 200 290, 330 250, 470 190 S 720 60, 880 20" fill="none" stroke="${GREEN}" stroke-width="14" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${r2(1 - line)}"/>
+        <circle cx="880" cy="20" r="16" fill="${GREEN}" opacity="${r2(pr(line, 0.95, 0.05))}"/></svg></div>`;
+  }
+  // end card on "Thank you"
+  const ec = vis(t, T_THANK - 0.1, 1e9, 8, 11);
+  if (ec > 0.001) s += `<div class="dcard row" style="left:90px;top:770px;padding:20px 40px 20px 20px;gap:22px;border-radius:999px;${enter(ec, 30)}">
+      ${bubble('chat', '#14a800', 92)}<div><div class="disp" style="font-size:44px;font-weight:800;letter-spacing:-.6px">Send me your website on Upwork</div>
+      <div style="font-size:27px;color:#b4bac7;font-weight:500;margin-top:2px">Zakariya Usman · SEO/GEO Manager</div></div></div>`;
+  return s;
+}
+
+/* ================= frame ================= */
+const img = document.getElementById('frame'), ov = document.getElementById('ov'), capline = document.getElementById('capline');
+window.renderAt = async t => {
+  const idx = clamp(Math.round(srcTime(t) * 30) + 1, 1, 3041);
+  img.src = 'media/full/frames/f' + String(idx).padStart(5, '0') + '.jpg';
+  await img.decode();
+  const L = placeCam(t);
+  ov.innerHTML = hook(t) + intro(t) + experience(t) + services(t) + howIWork(t) + cta(t);
+  capline.innerHTML = captions(t, L);
+};
+window.DURATION = DUR;
+</script>
+</body>
+</html>
