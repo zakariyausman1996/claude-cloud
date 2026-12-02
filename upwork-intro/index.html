@@ -1,0 +1,194 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Upwork intro overlay</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #0f1115; }
+  #bg { position: absolute; inset: 0; width: 1080px; height: 1920px; transform-origin: 540px 740px; }
+  #shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.0) 58%, rgba(0,0,0,.5) 100%); }
+  .card { position: absolute; left: 90px; width: 900px; box-sizing: border-box; background: #fff; border-radius: 34px;
+    box-shadow: 0 30px 70px -20px rgba(0,0,0,.55), 0 0 0 1px rgba(15,17,21,.06); padding: 34px 38px; }
+  .row { display: flex; align-items: center; gap: 14px; }
+  .muted { color: #6b7180; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .chip { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 22px; border-radius: 27px; font-size: 25px; font-weight: 600;
+    background: #f1f3f7; color: #3a404c; white-space: nowrap; }
+  #cap { position: absolute; left: 70px; right: 70px; top: 1635px; height: 220px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center;
+    font-family: 'Inter Display', Inter, sans-serif; font-weight: 800; font-size: 76px; line-height: 1.12; letter-spacing: -1.5px; color: #fff; }
+  .w { position: relative; display: inline-block; padding: 2px 12px; white-space: nowrap; text-shadow: 0 4px 18px rgba(0,0,0,.55), 0 2px 3px rgba(0,0,0,.6); }
+  .w .bg { position: absolute; inset: 5px 0; border-radius: 16px; transform-origin: left center; box-shadow: 0 10px 30px -8px rgba(0,0,0,.5); }
+  .w .tx { position: relative; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="bg">
+  <div id="shade"></div>
+  <div id="ov"></div>
+  <div id="cap"></div>
+</div>
+<script src="words.js"></script>
+<script>
+const W = window.WORDS, DUR = 529 / 30;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const pr = (t, a, d) => clamp((t - a) / d);
+const eo = p => 1 - Math.pow(1 - p, 3);
+const eio = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const spring = (t, a, k = 9, w = 14) => { const x = t - a; return x <= 0 ? 0 : 1 - Math.exp(-k * x) * Math.cos(w * x); };
+const r2 = n => Math.round(n * 100) / 100;
+const key = s => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
+const wt = (word, n = 0) => { let c = 0; for (const x of W) if (key(x.w) === word && c++ === n) return x.s; throw new Error('no word ' + word + ' #' + n); };
+
+const ACC = '#ffd84d', BLUE = '#2f6bff', GREEN = '#17b26a', RED = '#f04438';
+
+/* ---------- captions ---------- */
+const CHUNKS = [
+  'Did you know that', '*ChatGPT search', 'has reached up to', '*2 million searches per month?',
+  'Are you being *cited', 'by ChatGPT and *AI search?', 'If *not,', "let's get *connected", "and I'll help you get *cited", 'in ChatGPT and *AI search.'
+].map(t => ({ t }));
+(() => { let i = 0; for (const ch of CHUNKS) { ch.words = ch.t.split(' ').map(s => { const kw = s[0] === '*'; return { txt: kw ? s.slice(1) : s, kw, ...W[i++] }; }); ch.s = ch.words[0].s - 0.08; }
+  if (i !== W.length) throw new Error('caption/word mismatch ' + i + '/' + W.length);
+  CHUNKS.forEach((c, k) => { const last = c.words[c.words.length - 1].e; c.e = k + 1 < CHUNKS.length ? Math.min(CHUNKS[k + 1].s, last + 0.9) : DUR + 1; }); })();
+function captions(t) {
+  const ch = CHUNKS.find(c => t >= c.s && t < c.e); if (!ch) return '';
+  const out = pr(t, ch.e - 0.12, 0.12);
+  return ch.words.map(w => {
+    const p = eo(pr(t, w.s - 0.05, 0.18));
+    let st = `opacity:${r2(p * (1 - out))};filter:blur(${r2((1 - p) * 12)}px);transform:translateY(${r2((1 - p) * 16)}px) scale(${r2(0.92 + 0.08 * p)});`, bg = '';
+    if (w.kw) { const m = eo(pr(t, w.s, 0.2)); bg = `<span class="bg" style="background:${ACC};transform:scaleX(${r2(m)})"></span>`; st += `color:${m > .45 ? '#14161b' : '#fff'};${m > .45 ? 'text-shadow:none;' : ''}`; }
+    return `<span class="w" style="${st}">${bg}<span class="tx">${w.txt}</span></span>`;
+  }).join('');
+}
+
+/* ---------- camera punch-ins ---------- */
+const ZOOM = [[0, 1], [wt('2') - 0.05, 1.08], [wt('are') - 0.1, 1.0], [wt('if') - 0.05, 1.13], [wt('lets') - 0.08, 1.04]];
+function zoom(t) { let z = 1; for (let i = 0; i < ZOOM.length; i++) { const [a, v] = ZOOM[i]; if (t >= a) { const prev = i ? ZOOM[i - 1][1] : 1; z = lerp(prev, v, eio(pr(t, a, 0.22))); } } return z; }
+
+/* ---------- overlay pieces ---------- */
+const box = (p, extra = '') => `opacity:${r2(clamp(p * 1.4))};transform:translateY(${r2((1 - eo(clamp(p))) * 60)}px) scale(${r2(0.94 + 0.06 * p)});${extra}`;
+const check = (c = '#fff', s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const cross = (c = '#fff', s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round"/></svg>`;
+const sparkle = (c, s = 34) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z" fill="${c}"/><circle cx="19" cy="18.5" r="1.9" fill="${c}"/></svg>`;
+
+function nameCard(t) {
+  const p = spring(t, 0.25, 8, 11) * (1 - pr(t, wt('has') + 0.35, 0.3));
+  if (p <= 0.001) return '';
+  return `<div style="position:absolute;left:0;right:0;top:118px;display:flex;justify-content:center;${box(p)}transform-origin:center top;">
+    <div class="row" style="background:rgba(16,18,24,.88);backdrop-filter:blur(8px);border-radius:999px;padding:16px 34px 16px 16px;gap:20px;box-shadow:0 20px 50px -18px rgba(0,0,0,.6)">
+      <div style="width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,${BLUE},#7a5cff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:32px;letter-spacing:.5px">ZU</div>
+      <div><div style="color:#fff;font-weight:800;font-size:38px;letter-spacing:-.5px">Zakariya Usman</div>
+      <div style="color:#aeb4c2;font-weight:500;font-size:25px;margin-top:2px">AI Search &amp; SEO Specialist</div></div></div></div>`;
+}
+
+function searchCard(t) {
+  const a = wt('chatgpt') - 0.1, b = wt('2') - 0.02;
+  const p = spring(t, a, 9, 13) * (1 - pr(t, b, 0.2));
+  if (p <= 0.001) return '';
+  const q = 'best CRM for a small business', n = Math.floor(clamp((t - a - 0.25) / 1.1) * q.length);
+  const caret = Math.floor(t * 2.6) % 2 === 0 || n < q.length ? 1 : 0;
+  const searching = pr(t, a + 1.45, 0.25);
+  return `<div class="card" style="top:1250px;${box(p)}">
+    <div class="row muted" style="font-size:25px;font-weight:600;margin-bottom:22px">
+      <svg width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#6b7180" stroke-width="2"/><path d="M2.5 12h19M12 2.5c3 3.2 3 15.8 0 19M12 2.5c-3 3.2-3 15.8 0 19" fill="none" stroke="#6b7180" stroke-width="2"/></svg>
+      ChatGPT search</div>
+    <div class="row" style="border:2px solid #e3e6ec;border-radius:24px;height:92px;padding:0 14px 0 28px;gap:14px">
+      <div style="flex:1;font-size:33px;font-weight:500;color:#14161b;white-space:nowrap;overflow:hidden">${q.slice(0, n)}<span style="display:inline-block;width:3px;height:38px;background:${BLUE};vertical-align:-7px;margin-left:3px;opacity:${caret}"></span></div>
+      <div style="width:64px;height:64px;border-radius:50%;background:${n >= q.length ? '#14161b' : '#d5d9e1'};display:flex;align-items:center;justify-content:center">
+        <svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div class="row muted" style="font-size:24px;font-weight:500;margin-top:20px;opacity:${r2(searching)}">
+      <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${BLUE};opacity:${r2(0.4 + 0.6 * Math.abs(Math.sin(t * 6)))}"></span>Searching the web…</div>
+  </div>`;
+}
+
+function statCard(t) {
+  const a = wt('2') - 0.02, b = wt('are') - 0.25;
+  const p = spring(t, a, 9, 13) * (1 - pr(t, b, 0.25));
+  if (p <= 0.001) return '';
+  const num = Math.round(2000000 * eio(pr(t, a + 0.02, 0.55)));
+  const lab = eo(pr(t, wt('searches', 0) - 0.05, 0.3)), per = eo(pr(t, wt('per') - 0.05, 0.3));
+  const hs = [22, 30, 38, 50, 63, 80, 100];
+  const bars = hs.map((h, i) => { const g = eo(pr(t, a + 0.15 + i * 0.07, 0.4)); return `<div style="width:34px;height:${r2(h * 1.5 * g)}px;border-radius:9px 9px 4px 4px;background:${i === hs.length - 1 ? BLUE : '#cfdcff'}"></div>`; }).join('');
+  return `<div class="card" style="top:1250px;${box(p)}">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div>
+        <div class="muted" style="font-size:25px;font-weight:600;margin-bottom:6px">ChatGPT search</div>
+        <div style="font-family:'Inter Display',Inter;font-weight:800;font-size:112px;letter-spacing:-4px;line-height:1;font-variant-numeric:tabular-nums">${num.toLocaleString('en-US')}</div>
+        <div style="font-size:31px;font-weight:600;margin-top:12px;opacity:${r2(lab)}">searches <span style="opacity:${r2(per)};color:${BLUE}">/ month</span></div>
+      </div>
+      <div class="row" style="align-items:flex-end;gap:9px;height:160px;padding-bottom:6px">${bars}</div>
+    </div></div>`;
+}
+
+const COMP = ['competitor-one.com', 'rival-brand.io', 'top-agency.co'];
+function answerCard(t) {
+  const a1 = wt('are') - 0.05, e1 = wt('lets') - 0.1, a2 = wt('ill') - 0.12;
+  const p1 = spring(t, a1, 9, 13) * (1 - pr(t, e1, 0.25)), p2 = spring(t, a2, 9, 13);
+  const phase2 = t >= a2 - 0.05, p = phase2 ? p2 : p1;
+  if (p <= 0.001) return '';
+  const st = phase2 ? a2 : a1;
+  const lines = [0.92, 0.78, 0.55].map((w, i) => { const g = eo(pr(t, st + 0.15 + i * 0.16, 0.45)); return `<div style="height:20px;border-radius:10px;background:#e9ecf2;width:${r2(w * 100 * g)}%;margin-top:${i ? 16 : 0}px"></div>`; }).join('');
+  let chips = '', badge = '', glow = '', platforms = '';
+  if (!phase2) {
+    const cites = [wt('cited', 0) - 0.05, wt('by') - 0.05, wt('chatgpt', 1) + 0.05];
+    chips = COMP.map((c, i) => { const g = spring(t, cites[i], 10, 15); return `<span class="chip" style="${box(g, 'display:inline-flex;')}"><span style="width:12px;height:12px;border-radius:50%;background:#9aa3b5"></span>${c}</span>`; }).join('');
+    const yp = spring(t, wt('ai', 0) - 0.1, 10, 15), miss = pr(t, wt('if') - 0.02, 0.15);
+    const shake = miss > 0 ? Math.sin((t - wt('if')) * 48) * 11 * Math.exp(-(t - wt('if')) * 5) : 0;
+    const col = miss > 0.5 ? RED : '#9aa3b5';
+    chips += `<span class="chip" style="${box(yp, `display:inline-flex;background:${miss > .5 ? '#fff1f0' : '#fff'};color:${col};border:3px dashed ${col};transform:translateX(${r2(shake)}px) scale(${r2(0.94 + 0.06 * yp)})`)}">your-website.com <b>?</b></span>`;
+    const nb = spring(t, wt('not') - 0.05, 10, 14);
+    if (nb > 0.001) badge = `<div class="row" style="position:absolute;right:30px;top:28px;background:${RED};color:#fff;font-size:24px;font-weight:700;border-radius:20px;padding:9px 18px 9px 13px;gap:8px;transform:scale(${r2(nb)})">${cross()}Not cited</div>`;
+  } else {
+    const yp = spring(t, a2 + 0.25, 10, 15), win = spring(t, wt('cited', 1) - 0.08, 9, 12);
+    chips = `<span class="chip" style="${box(yp, `display:inline-flex;background:${win > .3 ? '#e8f8f0' : '#eef3ff'};color:${win > .3 ? '#0d7a48' : BLUE};border:3px solid ${win > .3 ? GREEN : BLUE}`)}"><span style="width:30px;height:30px;border-radius:50%;background:${win > .3 ? GREEN : BLUE};display:flex;align-items:center;justify-content:center">${check('#fff', 18)}</span>your-website.com</span>`;
+    chips += COMP.slice(0, 2).map(c => `<span class="chip" style="opacity:${r2(0.55 * clamp(p * 1.4))}"><span style="width:12px;height:12px;border-radius:50%;background:#9aa3b5"></span>${c}</span>`).join('');
+    if (win > 0.001) {
+      badge = `<div class="row" style="position:absolute;right:30px;top:28px;background:${GREEN};color:#fff;font-size:24px;font-weight:700;border-radius:20px;padding:9px 18px 9px 12px;gap:8px;transform:scale(${r2(win)})">${check('#fff', 22)}Cited</div>`;
+      glow = `box-shadow:0 30px 70px -20px rgba(0,0,0,.55),0 0 0 ${r2(4 * clamp(win))}px ${GREEN},0 0 ${r2(60 * clamp(win))}px rgba(23,178,106,.45);`;
+    }
+    const plats = [['ChatGPT', wt('chatgpt', 2) - 0.05], ['Perplexity', wt('ai', 1) - 0.1], ['Gemini', wt('ai', 1) + 0.12], ['AI Overviews', wt('search', 2) + 0.1]];
+    platforms = `<div class="row" style="position:absolute;left:0;right:0;top:-88px;justify-content:center;gap:12px">` + plats.map(([n, s]) => {
+      const g = spring(t, s, 10, 15); if (g <= 0.001) return '';
+      return `<div class="row" style="background:rgba(16,18,24,.9);color:#fff;border-radius:999px;padding:11px 20px 11px 12px;gap:9px;font-size:25px;font-weight:700;box-shadow:0 14px 30px -12px rgba(0,0,0,.6);opacity:${r2(clamp(g * 1.5))};transform:translateY(${r2((1 - clamp(g)) * 24)}px) scale(${r2(0.85 + 0.15 * g)})"><span style="width:32px;height:32px;border-radius:50%;background:${GREEN};display:flex;align-items:center;justify-content:center">${check('#fff', 19)}</span>${n}</div>`;
+    }).join('') + '</div>';
+  }
+  return `<div class="card" style="top:1205px;${box(p)}${glow}">${platforms}${badge}
+    <div class="row" style="font-size:27px;font-weight:700;margin-bottom:24px">${sparkle(BLUE)}AI answer</div>
+    ${lines}
+    <div class="muted" style="font-size:22px;font-weight:700;letter-spacing:2px;margin:28px 0 14px">SOURCES</div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px">${chips}</div></div>`;
+}
+
+function connectCard(t) {
+  const a = wt('lets') - 0.05, b = wt('ill') - 0.3;
+  const p = spring(t, a, 9, 13) * (1 - pr(t, b, 0.22));
+  if (p <= 0.001) return '';
+  const line = eio(pr(t, wt('connected') - 0.05, 0.4)), link = spring(t, wt('connected') + 0.3, 10, 14);
+  const node = (txt, bg, fg) => `<div style="width:150px;height:150px;border-radius:50%;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:40px;box-shadow:0 16px 36px -14px rgba(0,0,0,.35)">${txt}</div>`;
+  return `<div class="card" style="top:1270px;padding:44px 60px;${box(p)}">
+    <div class="row" style="justify-content:space-between;position:relative">
+      <div style="text-align:center">${node('You', '#eef0f4', '#3a404c')}<div class="muted" style="font-size:25px;font-weight:600;margin-top:14px">Your business</div></div>
+      <div style="position:absolute;left:175px;right:175px;top:73px;height:6px;border-radius:3px;background:#e6e9ef"></div>
+      <div style="position:absolute;left:175px;top:73px;height:6px;border-radius:3px;background:linear-gradient(90deg,${BLUE},${GREEN});width:${r2(line * 430)}px"></div>
+      <div style="position:absolute;left:50%;top:76px;transform:translate(-50%,-50%) scale(${r2(link)});width:84px;height:84px;border-radius:50%;background:${GREEN};display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 10px rgba(23,178,106,.18)">
+        <svg width="42" height="42" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+      <div style="text-align:center">${node('ZU', `linear-gradient(135deg,${BLUE},#7a5cff)`, '#fff')}<div class="muted" style="font-size:25px;font-weight:600;margin-top:14px">Zakariya</div></div>
+    </div></div>`;
+}
+
+/* ---------- frame ---------- */
+const bg = document.getElementById('bg'), ov = document.getElementById('ov'), cap = document.getElementById('cap');
+window.renderAt = async t => {
+  const i = Math.min(529, Math.floor(t * 30 + 1e-6) + 1);
+  bg.src = 'media/frames/f' + String(i).padStart(4, '0') + '.jpg';
+  await bg.decode();
+  bg.style.transform = `scale(${zoom(t).toFixed(4)})`;
+  ov.innerHTML = nameCard(t) + searchCard(t) + statCard(t) + answerCard(t) + connectCard(t);
+  cap.innerHTML = captions(t);
+};
+window.DURATION = DUR;
+</script>
+</body>
+</html>
