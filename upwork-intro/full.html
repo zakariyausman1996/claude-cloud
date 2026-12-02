@@ -40,6 +40,8 @@
 <script>
 /* ================= helpers ================= */
 const W = window.WORDS, DUR = window.OUT_DUR;
+// optional short cut (render_full.js short): { segs:[{A,a,b,ghost}], warps:[[tv0,tv1,to0,to1]], cuts:[...], dur }
+const CUT = window.CUT || null;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, p) => a + (b - a) * p;
 const pr = (t, a, d) => clamp((t - a) / d);
@@ -90,17 +92,17 @@ const PUN = f => ({ ...FULL, cx: 1100, cy: 530, vh: 1080 / f });
 const T_HI = wt('hi'), T_WORK = wt('work', 0), T_HERE = wt('here', 0), T_ILL = wt('ill', 0), T_SO2 = wt('so', 1), T_THANK = wt('thank');
 const CAM = [[0, FULL], [wt('chatgpt') + 0.25, CR], [T_HI - 0.25, PUN(1.1)], [T_WORK - 0.3, CL], [T_HERE - 0.3, CR], [T_ILL - 0.3, PUN(1.05)], [T_SO2 - 0.3, CL], [T_THANK - 0.35, PUN(1.0)]];
 const CUTS = (() => { let t = 0; const c = []; for (const [s, e] of window.KEEP.slice(0, -1)) { t += e - s; c.push(t); } return c; })();
-function camAt(t) {
+function camAt(t, nCuts) {
   let i = 0; for (let k = 0; k < CAM.length; k++) if (t >= CAM[k][0]) i = k;
   const cur = CAM[i][1], prev = i ? CAM[i - 1][1] : cur, p = i ? eio(pr(t, CAM[i][0], 0.8)) : 1;
   const c = {}; for (const key in cur) c[key] = lerp(prev[key], cur[key], p);
   // jump-cut punch: alternate a small zoom at every trimmed pause
-  const parity = CUTS.filter(x => x <= t).length % 2;
+  const parity = (nCuts ?? CUTS.filter(x => x <= t).length) % 2;
   if (parity) c.vh /= 1.06;
   return c;
 }
-function placeCam(t) {
-  const c = camAt(t), cam = document.getElementById('cam'), img = document.getElementById('frame');
+function placeCam(t, nCuts) {
+  const c = camAt(t, nCuts), cam = document.getElementById('cam'), img = document.getElementById('frame');
   let vh = c.vh, vw = vh * c.w / c.h;
   if (vw > 1920) { vw = 1920; vh = vw * c.h / c.w; }
   if (vh > 1080) { vh = 1080; vw = vh * c.w / c.h; }
@@ -116,10 +118,12 @@ function srcTime(t) { let acc = 0; for (const [s, e] of window.KEEP) { if (t < a
 const HL = new Set(['12', 'billion', 'buy', 'compare', 'recommend', 'competitors', 'zakariya', 'eight', 'customers', 'car', 'classified', 'travel', 'estate', 'education', '60', '30', '50', 'offer',
   'audits', 'geo', 'aeo', 'technical', 'content', 'programmatic', 'international', 'link', 'digital', 'ab', 'aso', 'dashboards', 'plan', 'work', 'responsibility', 'small', 'big', 'longterm', 'onetime',
   'upwork', 'goal', 'audit', 'quickest', 'recommends', 'search', 'thank', 'google', 'mode', 'challenges', 'tracking', 'endtoend', 'help', 'regions', 'stand']);
+const CW = CUT ? WK.filter(w => CUT.spoken.some(([a, b]) => w.s >= a - 0.12 && w.e <= b + 0.06))   // only words still spoken
+  .map(w => CUT.fix[w.s.toFixed(2)] ? { ...w, w: CUT.fix[w.s.toFixed(2)] } : w) : WK;
 const CH = (() => {
   const out = []; let cur = [];
   const flush = () => { if (cur.length) out.push(cur); cur = []; };
-  for (const w of WK) {
+  for (const w of CW) {
     const len = cur.reduce((a, x) => a + x.w.length + 1, 0) + w.w.length;
     if (cur.length >= 5 || len > 34) flush();
     cur.push(w);
@@ -259,7 +263,7 @@ function experience(t) {
   const ti = vis(t, wt('companies') - 0.2, tRight - 0.25);
   if (ti > 0.001) s += `<div class="abs disp" style="left:860px;top:120px;width:960px;font-size:62px;font-weight:800;letter-spacing:-1.6px;${enter(ti)}">Big brands. <span style="color:${BLUE}">5 industries.</span></div>`;
   IND.forEach(([k, name, brands, col], i) => {
-    const p = vis(t, wt(k) - 0.08, tRight - 0.25 + i * 0.03, 10, 14);
+    const p = vis(t, wt(k) - 0.08, (CUT ? wt('60') - 0.45 : tRight - 0.25) + i * 0.03, 10, 14);
     if (p <= 0.001) return;
     const x = i < 3 ? 860 + i * 330 : 1025 + (i - 3) * 330, y = i < 3 ? 250 : 545;
     s += `<div class="wcard" style="left:${x}px;top:${y}px;width:300px;height:265px;padding:30px;${enter(p)}">
@@ -410,15 +414,27 @@ function cta(t) {
 
 /* ================= frame ================= */
 const img = document.getElementById('frame'), ov = document.getElementById('ov'), capline = document.getElementById('capline');
-window.renderAt = async t => {
-  const idx = clamp(Math.round(srcTime(t) * 30) + 1, 1, 3041);
+const overlayAt = t => hook(t) + intro(t) + experience(t) + services(t) + howIWork(t) + cta(t);
+function cutMap(T) {
+  const S = CUT.segs; let i = 0;
+  while (i + 1 < S.length && T >= S[i + 1].A) i++;
+  const sg = S[i], tv = Math.min(sg.b, sg.a + (T - sg.A));
+  let to = tv;
+  for (const [v0, v1, o0, o1] of CUT.warps) if (tv >= v0 && tv <= v1) { to = lerp(o0, o1, (tv - v0) / (v1 - v0)); break; }
+  const ghost = sg.ghost != null && T - sg.A < 0.25 ? { t: sg.ghost, o: 1 - (T - sg.A) / 0.25 } : null;
+  return { tv, to, nCuts: CUT.cuts.filter(x => x <= T + 1e-6).length, ghost };
+}
+window.renderAt = async T => {
+  let tv = T, to = T, nCuts, ghost = null;   // tv: speech/video time, to: graphics time
+  if (CUT) ({ tv, to, nCuts, ghost } = cutMap(T));
+  const idx = clamp(Math.round(srcTime(tv) * 30) + 1, 1, 3041);
   img.src = 'media/full/frames/f' + String(idx).padStart(5, '0') + '.jpg';
   await img.decode();
-  const L = placeCam(t);
-  ov.innerHTML = hook(t) + intro(t) + experience(t) + services(t) + howIWork(t) + cta(t);
-  capline.innerHTML = captions(t, L);
+  const L = placeCam(to, nCuts);
+  ov.innerHTML = overlayAt(to) + (ghost ? `<div style="position:absolute;inset:0;opacity:${r2(eo(ghost.o))}">${overlayAt(ghost.t)}</div>` : '');
+  capline.innerHTML = captions(tv, L);
 };
-window.DURATION = DUR;
+window.DURATION = CUT ? CUT.dur : DUR;
 </script>
 </body>
 </html>

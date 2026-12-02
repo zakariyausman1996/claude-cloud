@@ -1,19 +1,25 @@
-// node render_full.js               -> out/upwork-intro-full.mp4
-// node render_full.js stills 2 5.5  -> out/stills/*.jpg at those output times
+// node render_full.js                     -> out/upwork-intro-full.mp4
+// node render_full.js stills 2 5.5        -> out/stills/*.jpg at those output times
+// node render_full.js short               -> out/upwork-intro-60s.mp4 (cut list from make_short.py)
+// node render_full.js short-stills 2 5.5  -> out/stills/*.jpg on the 60 s timeline
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const FPS = 30, root = __dirname, url = 'file://' + path.join(root, 'full.html');
-const AUDIO = path.join(root, 'media/full/voice.wav');
+const arg = process.argv[2] || 'video', SHORT = arg.startsWith('short');
+const mode = arg.replace(/^short-?/, '') || 'video';
+const CUT = SHORT ? JSON.parse(fs.readFileSync(path.join(root, 'cut60.json'), 'utf8')) : null;
+const AUDIO = path.join(root, SHORT ? 'media/full/voice60.wav' : 'media/full/voice.wav');
+const OUT = path.join(root, SHORT ? 'out/upwork-intro-60s.mp4' : 'out/upwork-intro-full.mp4');
 const audioDur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', AUDIO]).toString());
 const FRAMES = Math.floor(audioDur * FPS);
-const mode = process.argv[2] || 'video';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
   const open = async () => {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
     page.on('pageerror', e => { console.error('PAGE ERROR', e.message); process.exit(1); });
+    if (CUT) await page.addInitScript(c => { window.CUT = c; }, CUT);
     await page.goto(url); await page.evaluate(() => document.fonts.ready);
     return page;
   };
@@ -41,7 +47,7 @@ const mode = process.argv[2] || 'video';
   await browser.close();
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-i', AUDIO,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart',
-    path.join(root, 'out/upwork-intro-full.mp4')], { stdio: 'inherit' });
+    OUT], { stdio: 'inherit' });
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('wrote out/upwork-intro-full.mp4');
+  console.log('wrote', path.relative(root, OUT));
 })();
